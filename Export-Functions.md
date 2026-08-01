@@ -38,16 +38,16 @@ class Example {
 - public constructors taking `ReactApplicationContext`, Android `Context`, or
   no arguments;
 - unique export names;
-- the boundary types in the table below.
+- the supported types in the table below.
 
 ### Not supported
 
 - suspend, inline, operator, or static methods;
 - generics, extension methods, or varargs;
 - nullable values, collections, arrays, callbacks, and arbitrary objects;
-- unsupported constructors or boundary types.
+- unsupported constructors or value types.
 
-| Kotlin/Java boundary | TypeScript | Call behavior |
+| Kotlin/Java type | TypeScript | Call behavior |
 | --- | --- | --- |
 | `Boolean` / `boolean` | `boolean` | Promise when returned |
 | `Double` / `double` | `number` | Promise when returned |

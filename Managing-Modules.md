@@ -54,7 +54,7 @@ Update may replace:
 - package and JavaScript wrapper files;
 - Android build and registration files;
 - generated bridge or binding code;
-- the generated README.
+- the generated README and module metadata.
 
 [Files the Generator Creates](Generated-Files-and-Integration) lists the exact
 editable paths and replacement categories.

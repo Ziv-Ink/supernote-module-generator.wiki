@@ -22,7 +22,7 @@ tool.
 ## Add failed during npm or Yarn linking
 
 Read the final rollback or recovery lines first. The generator uses the package
-manager already evidenced by the plugin's lockfile.
+manager indicated by the plugin's lockfile.
 
 If both `package-lock.json` and `yarn.lock` exist, rerun Add with an explicit
 choice:
@@ -78,10 +78,10 @@ Run verbose validation and fix the first generated file or link it reports:
 supernote-module validate my-module --build --verbose
 ```
 
-Common causes are a missing parent `file:` dependency, a stale `node_modules`
-link, a missing Native settings block, or a hand-edited generated Gradle file.
-Update can regenerate owned infrastructure while preserving implementation
-roots.
+Common causes are a missing `file:` dependency in your plugin, a stale
+`node_modules` link, a missing Native settings block, or a hand-edited generated
+Gradle file. Update can recreate generated files without replacing your
+implementation.
 
 ## Doctor reports CMake or NDK failure
 
@@ -126,21 +126,22 @@ The build inventories sources and regenerates bindings before CMake compilation.
 Do not add handwritten JNI symbols. Common causes are stale generated bindings,
 an unsupported function signature, or failed native registration.
 
-Run `validate --build --verbose`, then inspect the existing plugin's logs for
+Run `validate --build --verbose`, then inspect your plugin's logs for
 the generated `SupernoteNative<JavaScriptName>` tag.
 
 ## A generated JSI function is undefined
 
-Run `validate --build --verbose`, then inspect the existing plugin's logs for
+Run `validate --build --verbose`, then inspect your plugin's logs for
 the generated `SupernoteJsi<JavaScriptName>` tag. Relevant generator failures
 mention library lookup, host `libjsi.so`, `nativeInstall`, runtime-pointer, or
 HostFunction installation.
 
 ## The generated JSI `.so` is denied execution
 
-`dlopen ... Permission denied` or `avc: denied { execute }` is a target policy
-failure, not an export-marker or generation failure. The tested enforcing retail
-configuration blocks execution from the extracted location.
+`dlopen ... Permission denied` or `avc: denied { execute }` means the device or
+PluginHost blocked the library; it is not an export-marker or generation
+failure. The tested enforcing retail configuration blocks execution from the
+extracted location.
 
 Use Native/JNI or obtain PluginHost/firmware support for an executable library
 location. The generator cannot change linker namespaces or SELinux policy.
@@ -164,5 +165,6 @@ Run the generator again so startup recovery can read
 still required. Follow the one printed action and preserve the journal while
 investigating.
 
-Compare files updated by the generator in `package.json`, lockfiles, Android settings,
-`local_modules/`, and `node_modules/` with version control before manual edits.
+Compare files updated by the generator in `package.json`, lockfiles, Android
+settings, `local_modules/`, and `node_modules/` with version control before
+editing files manually.

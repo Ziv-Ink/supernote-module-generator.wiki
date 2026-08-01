@@ -1,4 +1,4 @@
-**Supernote native module generator**
+**Supernote Module Generator**
 
 - [[Home]]
 - [[Add a Module]]
@@ -8,9 +8,9 @@
 - [[JSI Modules]]
 - [[Export Functions]]
 - [[Files the Generator Creates|Generated-Files-and-Integration]]
-- [[Managing Modules]]
+- [[Update and Remove|Managing-Modules]]
 - [[CLI and Automation]]
-- [[Compatibility]]
+- [[Requirements and Compatibility|Compatibility]]
 - [[Troubleshooting]]
 
 ---

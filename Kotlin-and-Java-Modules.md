@@ -31,14 +31,16 @@ class Example {
 
 ## Java example
 
-Java uses the same generated annotation:
+If you prefer Java, replace the starter with `Example.java`:
 
 ```java
 package com.example.calculator;
 
 import com.example.calculator.nativemodule.annotation.SupernoteExport;
 
-public class JavaExample {
+public class Example {
+  public Example() {}
+
   @SupernoteExport
   public double add(double left, double right) {
     return left + right;

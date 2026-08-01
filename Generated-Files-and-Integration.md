@@ -56,7 +56,7 @@ Do not customize those files unless you are prepared to restore the changes
 after Update. Keep project notes outside the generated README because Update
 replaces it.
 
-## `.supernote-module.json`
+## How Update tracks files
 
 The generator uses `.supernote-module.json` to remember the module type and
 which files Update may replace. Do not edit it manually.

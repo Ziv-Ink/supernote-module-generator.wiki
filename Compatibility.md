@@ -1,4 +1,4 @@
-# Compatibility
+# Requirements and Compatibility
 
 Start from a plugin that already builds using the official Supernote
 environment.
@@ -42,7 +42,7 @@ supernote-module doctor --type jni
 supernote-module doctor --type jsi
 ```
 
-## Tested host paths
+## Tested environments
 
 | Host or path | Status |
 | --- | --- |
@@ -63,9 +63,9 @@ supernote-module doctor --type jsi
 CI checks the files produced by the generator. It does not yet build all three
 backends inside a complete external Supernote plugin.
 
-## JSI runtime evidence
+## JSI on Supernote
 
-JSI is a supported generator backend, but support has three distinct results:
+JSI is a supported generator backend. For a generated JSI module to run:
 
 1. The generator creates the package, HostFunctions, loader, declarations, and
    autolinking.

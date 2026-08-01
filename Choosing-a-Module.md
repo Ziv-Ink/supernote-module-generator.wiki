@@ -45,8 +45,9 @@ Every JSI export runs on the JavaScript thread. Do not use it for blocking or
 long-running work, including file access, network access, locks, or large
 computations.
 
-See [JSI Modules](JSI-Modules) for usage and [Compatibility](Compatibility) for
-the tested runtime evidence.
+See [JSI Modules](JSI-Modules) for usage and
+[Requirements and Compatibility](Compatibility) for the tested runtime
+evidence.
 
 The generator cannot convert a module between types. If uncertain, start with
 Native or JNI.

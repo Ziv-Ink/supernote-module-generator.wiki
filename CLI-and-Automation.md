@@ -1,7 +1,8 @@
 # CLI and Automation
 
-Run `supernote-module` for the interactive menu. Use subcommands for scripts and
-repeatable commands. Installed help is authoritative for exact grammar:
+Run `supernote-module` for the guided menu. Use subcommands for scripts and
+repeatable commands. Run `supernote-module help <command>` for the exact options
+supported by your installed version. For example:
 
 ```bash
 supernote-module help add

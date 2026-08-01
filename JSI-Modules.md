@@ -9,8 +9,8 @@ that the target PluginHost can load the generated library.
 > compilation may still succeed. Use JNI unless JSI has been verified on the
 > exact target environment.
 
-See [Compatibility](Compatibility) for the dated device evidence and technical
-details.
+See [Requirements and Compatibility](Compatibility) for the dated device
+evidence and technical details.
 
 ## When JSI is appropriate
 

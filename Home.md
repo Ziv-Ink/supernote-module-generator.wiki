@@ -1,9 +1,8 @@
 # Supernote Module Generator
 
-This code generator adds **Native, JNI, or JSI modules to an existing Supernote
-plugin**.
-
-Start here after your plugin already builds and works. Use the
+Supernote Module Generator adds **Kotlin/Java, JNI, or JSI modules to an
+existing Supernote plugin**. Start here after your plugin already builds
+successfully. Use the
 [official Supernote documentation](https://docs.supernote.com/) to create the
 plugin itself.
 
@@ -27,7 +26,7 @@ which files Update may replace.
 | See which files you can edit | [Files the Generator Creates](Generated-Files-and-Integration) |
 | Validate, update, recover, or remove a module | [Managing Modules](Managing-Modules) |
 | Use subcommands, plain output, or JSON | [CLI and Automation](CLI-and-Automation) |
-| Check requirements and JSI limitations | [Compatibility](Compatibility) |
+| Check requirements and JSI limitations | [Requirements and Compatibility](Compatibility) |
 | Fix a generated module | [Troubleshooting](Troubleshooting) |
 
 ## What this Wiki covers

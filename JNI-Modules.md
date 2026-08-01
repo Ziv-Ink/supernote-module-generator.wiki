@@ -1,10 +1,9 @@
 # JNI Modules
 
-The CLI calls this backend **Native JNI Module**. Use JNI when you want to call
-C or C++ from your plugin and an asynchronous JavaScript call is acceptable.
-
-You write the C or C++ functions. The generator creates the Java Native
-Interface bridge, registration, loading, and CMake configuration.
+The CLI calls this backend **Native JNI Module**. Use it when you want to call C
+or C++ from your plugin and a Promise-based JavaScript API is appropriate. The
+generator creates the Java Native Interface bridge, registration code, library
+loader, and CMake configuration.
 
 ## Check the toolchain
 

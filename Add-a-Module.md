@@ -1,6 +1,7 @@
 # Add a Module
 
-Start with a Supernote plugin that already builds and works.
+Run the generator from the root of a Supernote plugin that already builds
+successfully.
 
 ## 1. Run from your plugin root
 
