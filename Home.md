@@ -1,6 +1,6 @@
 # Supernote Module Generator
 
-Add Kotlin/Java, C/C++ through JNI, or experimental synchronous JSI code to an
+Add Kotlin/Java, C/C++ through JNI, or synchronous JSI code to an
 existing Supernote React Native plugin. The generator creates a local package,
 React Native bridge, Android build wiring, TypeScript declarations, and
 autolinking; you write the function your plugin needs.

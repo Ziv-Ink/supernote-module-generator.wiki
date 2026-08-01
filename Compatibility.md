@@ -52,7 +52,7 @@ No official per-device or firmware matrix exists for this generator.
 | --- | --- | --- | --- |
 | Kotlin/Java | Implemented | Generated shape and KSP source unit-tested; no official-template package in CI | Matches official Java/TurboModule capability; no per-device qualification published |
 | Kotlin/Java + JNI | Implemented | Bindings unit-tested; no official-template Android/package build in CI | Matches official Java-to-C/C++ route; exact host still requires testing |
-| Synchronous JSI | Implemented | Loader/bindings unit-tested; no official-template build in CI | **Experimental and blocked on the tested enforcing retail configuration** |
+| Synchronous JSI | Implemented | Loader/bindings unit-tested; no official-template build in CI | Host-, firmware-, linker-, and SELinux-dependent; blocked on the tested enforcing retail configuration |
 
 ## JSI support gates
 

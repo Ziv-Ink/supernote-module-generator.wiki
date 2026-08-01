@@ -1,8 +1,9 @@
 # JSI Modules
 
 The **JSI Module** backend generates a synchronous C++ interface using React
-Native's JavaScript Interface (JSI). It is experimental on Supernote: generation,
-Android compilation, and execution by the target PluginHost are separate gates.
+Native's JavaScript Interface (JSI). It is a supported generator backend;
+generation, Android compilation, and execution by the target PluginHost remain
+separate gates.
 
 ## Use JSI only when
 

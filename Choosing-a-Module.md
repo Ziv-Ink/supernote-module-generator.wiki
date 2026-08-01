@@ -2,7 +2,7 @@
 
 The CLI labels are **Native Module**, **Native JNI Module**, and **JSI Module**.
 In practical terms, they are a Kotlin/Java module, a Kotlin/Java bridge to C/C++,
-and an experimental synchronous C++ module.
+and a synchronous C++ module with host-dependent runtime availability.
 
 ## Decision table
 
@@ -65,8 +65,8 @@ logic and UI work.
 
 The current official Supernote architecture describes Java/TurboModule access
 followed by Java-to-C/C++, and does not promise direct JS/TS-to-C/C++ calls. The
-generator can create a JSI package, but that is experimental generator support,
-not proof of host support. See [JSI Modules](JSI-Modules) and
+generator supports creating a JSI package, but generation is not proof of host
+runtime support. See [JSI Modules](JSI-Modules) and
 [Compatibility](Compatibility).
 
 ## Quick decision
@@ -79,7 +79,7 @@ Need C/C++ and an asynchronous call is acceptable, or the work may block?
   -> JNI
 
 Need a short synchronous C++ call, and exact target-host execution is proven?
-  -> JSI (experimental)
+  -> JSI
 ```
 
 The generator cannot convert a module between types. If uncertain, start with
