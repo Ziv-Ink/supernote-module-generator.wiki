@@ -1,12 +1,11 @@
-# Generator Requirements and Backend Limits
+# Compatibility
 
-This page describes requirements introduced or checked by the native-module
-generator. It does not duplicate the toolchain requirements for creating and
-building a Supernote plugin.
+Start from a plugin that already builds using the official Supernote
+environment.
 
-## Required starting point
+## Required plugin files
 
-The existing plugin must already build successfully and contain:
+The generator expects:
 
 ```text
 PluginConfig.json
@@ -15,34 +14,27 @@ android/
 android/settings.gradle       # or settings.gradle.kts
 ```
 
-For the surrounding plugin environment, use the
-[official Supernote documentation](https://docs.supernote.com/).
-
 ## Generator requirements
 
 | Requirement | Scope |
 | --- | --- |
 | Python 3.9+ | Runs the generator; repository CI covers 3.9–3.13 |
 | npm or Yarn already used by the plugin | Links the generated `file:` dependency unless `--skip-install` is selected |
-| Writable plugin root | Required for staged generation, parent integration, and transaction recovery |
+| Writable plugin root | Required for staging changes and recovery |
 
-The generator supports npm and Yarn selection but does not pin or qualify a
-package-manager version. Conflicting lockfiles require an explicit
-`--package-manager` choice.
+The generator does not pin an npm or Yarn version. Conflicting lockfiles require
+an explicit `--package-manager` choice.
 
-## Generated Android constraints
+## Generated Android requirements
 
-These values come from generated files and therefore matter even when the
-existing plugin already builds:
-
-| Generated constraint | Backend |
+| Requirement in generated files | Backend |
 | --- | --- |
 | `compileSdk 35`, `minSdk 27`, Java toolchain target 17 | Native, JNI, and JSI |
 | CMake 3.22.1+ | JNI and JSI |
 | NDK Clang accepting C23 and C++23 for Android API 27 | JNI and JSI |
 | `arm64-v8a` | JNI and JSI |
 
-Check only the backend being added:
+Check only the backend you are adding:
 
 ```bash
 supernote-module doctor --type native
@@ -50,52 +42,53 @@ supernote-module doctor --type jni
 supernote-module doctor --type jsi
 ```
 
-Doctor probes generator prerequisites and selected compiler features. It is not
-a substitute for the existing plugin's own environment checks.
+## Tested host paths
 
-## Host-path coverage
-
-| Generator host/path | Status |
+| Host or path | Status |
 | --- | --- |
 | Linux | Python suite runs in CI on 3.9–3.13 |
 | macOS | Python suite, wheel installation, and all-backend generation smoke tested |
-| Windows | Code has PowerShell and `gradlew.bat` paths; no Windows CI job |
-| Plugin paths containing spaces | Not qualified end to end |
-| Non-ASCII plugin paths | Not qualified |
+| Windows | PowerShell and `gradlew.bat` paths exist; not covered by CI |
+| Plugin paths containing spaces | Not tested end to end |
+| Non-ASCII plugin paths | Not tested end to end |
 
-## Backend support boundaries
+## What the project tests
 
-| Backend | Generator support | Additional boundary |
+| Backend | Tested in this repository | Not yet covered by CI |
 | --- | --- | --- |
-| Native | Implemented and unit/integration tested | Parent project must compile the generated KSP/bridge output |
-| JNI | Implemented and binding-generation tested | Parent project must compile generated JNI/CMake output |
-| JSI | Implemented and loader/binding-generation tested | Target PluginHost, linker namespace, and SELinux policy must permit execution |
+| Native | Generation and simulated integration behavior | Compiling in a complete external plugin |
+| JNI | Generation and C/C++ binding behavior | Compiling generated JNI/CMake in a complete external plugin |
+| JSI | Generation, HostFunctions, and loader behavior | Compiling and executing on a target PluginHost |
 
-“Generated” is not the same claim as “compiled” or “executed.” Repository CI
-currently validates generator output but does not compile all three backends in
-a complete external plugin fixture.
+CI checks the files produced by the generator. It does not yet build all three
+backends inside a complete external Supernote plugin.
 
-## JSI support gates
+## JSI runtime evidence
 
-1. **Generation:** the tool creates the package, HostFunctions, loader,
-   declarations, and autolinking.
-2. **Compilation:** the existing parent project resolves compatible
-   React Native/JSI headers and builds the generated `.so`.
-3. **Execution:** PluginHost loads that library and device policy permits
-   execution from the plugin's extracted location.
+JSI is a supported generator backend, but support has three distinct results:
+
+1. The generator creates the package, HostFunctions, loader, declarations, and
+   autolinking.
+2. Your plugin resolves compatible React Native/JSI headers and compiles the
+   generated `.so`.
+3. PluginHost loads that library and device policy permits execution from the
+   extracted plugin location.
 
 Maintainer testing on 2026-07-30 found that the generated loading pattern ran
 on a userdebug/permissive configuration. An enforcing retail configuration
 denied the extracted `.so` with `dlopen ... Permission denied` and an SELinux
-`{ execute }` denial. Permissive success is not proof for an enforcing target.
+`{ execute }` denial. Permissive success does not establish support on an
+enforcing target.
 
-Re-test the exact PluginHost, firmware, linker namespace, and SELinux policy
-before assuming JSI execution on another target. The generator cannot change
-device policy.
+The official [Plugin Principles](https://docs.supernote.com/en/principle)
+describe Java/TurboModule access followed by Java-to-C/C++; they do not promise
+direct JavaScript-to-C/C++ calls. Re-test the exact PluginHost, firmware, linker
+namespace, and SELinux policy before relying on JSI. The generator cannot
+change device policy.
 
 ## Documentation version
 
-The Wiki follows the default branch and may describe unreleased generator
-changes. Check `supernote-module --version` and the repository
+The Wiki follows the default branch and may describe unreleased changes. Check
+`supernote-module --version` and the repository
 [changelog](https://github.com/Ziv-Ink/supernote-module-generator/blob/main/CHANGELOG.md)
-when working with an older generated module.
+when working with an older module.

@@ -1,28 +1,25 @@
 # Managing Modules
 
-Add, Update, Validate, and Remove operate on packages identified by
-`.supernote-module.json`. Commit the parent plugin before lifecycle operations
-so you can inspect and restore changes independently of transaction recovery.
+Commit your plugin before running Update or Remove. Update replaces generated
+files; Remove deletes the complete module, including your implementation.
 
 ## Validate
 
-Check generated files, metadata, parent integration, exports, and the local
+Check generated files, metadata, the link to your plugin, exports, and the local
 `node_modules` link:
 
 ```bash
-supernote-module validate local-math
+supernote-module validate your-module
 ```
 
-Add the parent Android assemble task:
+Also compile the generated Android integration:
 
 ```bash
-supernote-module validate local-math --build --verbose
+supernote-module validate your-module --build
 ```
 
-`--build` invokes `android/gradlew :app:assembleDebug` to compile-check generated
-integration. It does not replace the existing plugin's established workflow.
-
-Validate everything managed by the generator:
+Add `--verbose` when diagnosing a failed build. Validate all modules created by
+the generator with:
 
 ```bash
 supernote-module validate --all
@@ -33,14 +30,14 @@ supernote-module validate --all
 > **Warning:** Update has no dry-run or file-by-file diff. Commit first.
 
 ```bash
-supernote-module update local-math
+supernote-module update your-module
 ```
 
-Interactive Update shows a coarse replace/preserve plan and Git status. `--yes`
-accepts that plan. Update cannot change type, package name, JavaScript name,
-Android namespace, or package version.
+Interactive Update shows a replace/preserve summary and Git status. `--yes`
+accepts that plan. Update cannot change the module type, package name,
+JavaScript name, Android namespace, or package version.
 
-### Preserved source
+### Files Update preserves
 
 | Type | Preserved by Update |
 | --- | --- |
@@ -50,19 +47,20 @@ Android namespace, or package version.
 Native Update retains the previous `index.d.ts` until the Android/KSP build
 regenerates it. Build after changing exports.
 
-### Replaceable files
+### Files Update replaces
 
 Update may replace:
 
-- `.supernote-module.json`, generated `README.md`, `.gitignore`, and package
-  metadata;
-- `index.js`, generated declarations, and `react-native.config.js`;
-- Android manifest, Gradle, CMake, annotation/processor, loader, bridge,
-  registration, and generated Kotlin/C++;
-- managed Native registration in parent Android settings;
-- parent dependency/link state when refresh is needed.
+- package and JavaScript wrapper files;
+- Android build and registration files;
+- generated bridge or binding code;
+- the generated README.
 
-Keep project notes in the parent plugin, not the generated README.
+[Files the Generator Creates](Generated-Files-and-Integration) lists the exact
+editable paths and replacement categories.
+
+Update normally refreshes npm or Yarn only when package metadata or the local
+link is stale. With `--skip-install`, run the recovery command it prints.
 
 ## Remove
 
@@ -70,53 +68,37 @@ Keep project notes in the parent plugin, not the generated README.
 > preserved implementation source. Commit or copy it first.
 
 ```bash
-supernote-module remove local-math
+supernote-module remove your-module
 ```
 
 Interactive removal requires typing the exact package name. Automation requires
 an explicit target and confirmation:
 
 ```bash
-supernote-module remove local-math --yes
+supernote-module remove your-module --yes
 supernote-module remove --all --yes
 ```
 
-Remove detaches the dependency and Native Gradle integration, refreshes
-dependencies unless skipped, verifies detachment, then commits deletion. A
-failure before commit attempts rollback.
+Remove unlinks the package and deletes its directory. If the operation fails
+before deletion is committed, the generator attempts to roll it back. Remove
+normally refreshes npm or Yarn after unlinking; `--skip-install` leaves that
+step to you.
 
-## Package-manager effects
-
-Add normally links the local dependency. Update refreshes dependencies only
-when metadata or the link is stale. Remove normally refreshes after detaching.
-
-With `--skip-install`, run the printed recovery command, normally:
-
-```bash
-npm install
-```
-
-or:
-
-```bash
-yarn install
-```
-
-When both `package-lock.json` and `yarn.lock` exist, operations requiring
-dependency work need `--package-manager npm` or `--package-manager yarn`.
+When both `package-lock.json` and `yarn.lock` exist, commands that need package
+manager work require `--package-manager npm` or `--package-manager yarn`.
 
 ## Interrupted operations and rollback
 
-Mutating commands stage changes and journal affected paths. If an interruption
-or external dependency change cannot be fully reversed, the command exits with
-code `3`, retains recovery data, and prints one recovery action.
+Generator operations attempt to roll back failed changes. If npm, Yarn, or
+another process changes the same files during the operation, automatic rollback
+may be incomplete. Exit code `3` means recovery is still required.
 
-1. Follow the printed action.
+1. Follow the printed recovery action.
 2. Run the generator again to allow startup recovery.
 3. Do not delete `.supernote-module-transaction.json` or recovery storage while
    recovery is pending.
 4. If recovery repeatedly fails, preserve the journal and inspect the reported
-   paths before manual intervention.
+   paths before editing files manually.
 
-Transactions reduce partial-state risk. They are not a replacement for version
-control and cannot restore source intentionally deleted by a successful Remove.
+Transactions reduce partial changes, but version control is still the safest
+way to inspect and restore your work.

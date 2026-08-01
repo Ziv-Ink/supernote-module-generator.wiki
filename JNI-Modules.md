@@ -1,33 +1,31 @@
 # JNI Modules
 
-The CLI calls this backend **Native JNI Module**. Use it when implementation
-belongs in C or C++ and a Promise-based JavaScript call is appropriate. The
-generator owns the Kotlin/Java Native Interface (JNI) bridge and registration.
+The CLI calls this backend **Native JNI Module**. Use JNI when you want to call
+C or C++ from your plugin and an asynchronous JavaScript call is acceptable.
 
-## Generate a module
+You write the C or C++ functions. The generator creates the Java Native
+Interface bridge, registration, loading, and CMake configuration.
 
-```bash
-supernote-module add local-math-jni --type jni --yes
-```
+## Check the toolchain
 
-The derived JavaScript name is `MathJni` and the Android namespace is
-`com.example.math_jni`.
-
-Check the C/C++ toolchain first when needed:
+Before creating a JNI module, check the C/C++ toolchain:
 
 ```bash
 supernote-module doctor --type jni
 ```
 
-## Write the C++ export
+Then create the module using [Add a Module](Add-a-Module), choosing **Native JNI
+Module**.
 
-Edit the user-owned C/C++ tree:
+## Write the C++ function
+
+Edit the generated C/C++ folder:
 
 ```text
-local_modules/local-math-jni/android/src/main/cpp/
+local_modules/<package>/android/src/main/cpp/
 ```
 
-For example, edit `math.cpp`:
+Place the marker immediately before an ordinary top-level C++ definition:
 
 ```cpp
 // @SupernoteExport
@@ -36,47 +34,36 @@ double add(double left, double right) {
 }
 ```
 
-The marker must be immediately before an ordinary top-level C++ definition.
-Do not write a JNI function, `JNI_OnLoad`, native registration, a loader, or
-generated CMake entries.
+Do not add JNI symbols, `JNI_OnLoad`, registration code, or CMake entries; the
+generator creates them.
 
 ## Call it
 
 JNI value returns are asynchronous at the JavaScript boundary:
 
 ```typescript
-import MathJni from 'local-math-jni';
+import NativeMath from 'native-math-jni';
 
-const total = await MathJni.add(20, 22);
+const total = await NativeMath.add(20, 22);
 ```
 
-Generated JNI transports strings as UTF-8 byte arrays instead of JNI modified
-UTF-8.
-
-## C and C++ roles
+## C and C++ files
 
 - `.cc`, `.cpp`, and `.cxx` files may contain marked exports.
 - `.c` files compile as C23 and may provide internal helpers, but cannot export.
 - C++ and generated bindings compile as C++23.
 - Use `extern "C"` guards in headers when C++ calls C helpers.
 
-Supported boundary values are `bool`, `double`, and UTF-8 `std::string` by
-value, plus `void` returns. See [Export Functions](Export-Functions)
-for restrictions.
+See [Export Functions](Export-Functions) for supported types, signature rules,
+and string encoding.
 
-## Regenerate and validate
+## After changing exports
 
 ```bash
-supernote-module validate local-math-jni --build --verbose
+supernote-module validate native-math-jni --build
 ```
 
-This regenerates bindings and compile-checks them through the existing parent
-Android project. Continue with the plugin's established workflow after the
-generator reports success.
+Add `--verbose` when diagnosing a failed build.
 
-## Ownership
-
-Update preserves the complete `android/src/main/cpp/` tree, including your
-choice to delete starter files. It replaces metadata, wrappers, declarations,
-Gradle/CMake, generated Kotlin/C++, loading, registration, and the generated
-README. Remove deletes everything in the module, including the C/C++ tree.
+Update preserves the complete `android/src/main/cpp/` directory. Remove deletes
+it. See [Managing Modules](Managing-Modules) before either command.

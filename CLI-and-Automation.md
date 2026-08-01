@@ -1,7 +1,7 @@
 # CLI and Automation
 
-Use the guided interface for first use and explicit subcommands for repeatable
-work. Installed help is authoritative for exact grammar:
+Run `supernote-module` for the interactive menu. Use subcommands for scripts and
+repeatable commands. Installed help is authoritative for exact grammar:
 
 ```bash
 supernote-module help add
@@ -11,13 +11,13 @@ supernote-module help add
 
 | Command | Purpose |
 | --- | --- |
-| `supernote-module` | Guided Add/Update/Validate/Remove/Doctor menu |
+| `supernote-module` | Interactive Add/Update/Validate/Remove/Doctor menu |
 | `add` | Create and link one local module |
-| `update` | Refresh generated files while preserving implementation roots |
-| `validate` | Check structure, integration, links, and optionally Android build |
-| `remove` | Permanently delete one or all managed packages |
-| `doctor` | Probe generator and build prerequisites |
-| `help` | Show stable command help |
+| `update` | Refresh generated files while preserving implementation folders |
+| `validate` | Check files, links, exports, and optionally the Android build |
+| `remove` | Permanently delete one or all modules |
+| `doctor` | Check generator and build prerequisites |
+| `help` | Show installed command help |
 
 ## Global options
 
@@ -29,11 +29,10 @@ supernote-module help add
 | `--verbose` | Stream subprocess output and diagnostics |
 | `--json` | Emit one schema-versioned JSON document and never prompt |
 | `--no-color` | Disable color; `NO_COLOR` is also respected |
-| `--plain` | Use line-oriented ASCII interaction/output |
+| `--plain` | Use ASCII, line-oriented output without cursor control |
 | `--debug` | Include internal diagnostics and unexpected tracebacks |
 
-`--quiet`, `--verbose`, and `--json` are mutually exclusive. Plain mode has no
-ANSI cursor control, animation, Unicode-only meaning, or elapsed-time text.
+`--quiet`, `--verbose`, and `--json` are mutually exclusive.
 
 ## Add
 
@@ -45,14 +44,12 @@ Options: `--type <native|jni|jsi>`, `--description`, `--javascript-name`,
 `--android-namespace`, `--package-version`, `--package-manager <npm|yarn>`,
 `--skip-install`, `--build`, and `--yes`.
 
-Non-interactive Add requires `PACKAGE`. Without `--yes`, every
-output-affecting decision must be explicit. With `--yes`, type defaults to
-Native, description is omitted, names are derived when valid, version defaults
-to `0.1.0`, and dependency installation is enabled. Conflicting lockfiles still
-require an explicit package manager.
+Without `--yes`, provide the required options explicitly. With `--yes`, omitted
+names and versions use their defaults. Conflicting lockfiles still require an
+explicit package manager.
 
 ```bash
-supernote-module add local-math --type native --yes
+supernote-module add my-module --type native --yes
 ```
 
 ## Update
@@ -71,8 +68,8 @@ Options: `--package-manager <npm|yarn>`, `--skip-install`, `--build`, and
 supernote-module validate [MODULE] [--all] [--build]
 ```
 
-Use either one module or `--all`. Plain validation is structural; `--build`
-adds the parent Android assemble task.
+Use either one module or `--all`. Plain validation checks files and links;
+`--build` also runs your plugin's Android assemble task.
 
 ## Remove
 
@@ -82,7 +79,7 @@ supernote-module remove [MODULE] [options]
 
 Options: `--all`, `--package-manager <npm|yarn>`, `--skip-install`, and
 `--yes`. Outside an interactive terminal, `--yes` is required and valid only
-with an explicit module or `--all`. Removal deletes user source too.
+with an explicit module or `--all`. Removal deletes implementation source too.
 
 ## Doctor
 
@@ -90,28 +87,28 @@ with an explicit module or `--all`. Removal deletes user source too.
 supernote-module doctor [--type <all|native|jni|jsi>]
 ```
 
-Doctor defaults to strict `all`. Missing generator/build requirements fail it;
-device and SELinux observations are advisory. Doctor validates prerequisites
-for generated modules, not the surrounding plugin workflow.
+Without `--type`, Doctor checks the requirements for all three backends.
+Missing generator or build requirements fail it; JSI runtime-policy
+observations are advisory.
 
 ## Automation examples
 
 Human-readable, non-interactive:
 
 ```bash
-supernote-module add local-math --type native --yes --plain
-supernote-module validate local-math --build --plain
+supernote-module add my-module --type native --yes --plain
+supernote-module validate my-module --build --plain
 ```
 
 Machine-readable:
 
 ```bash
-supernote-module add local-math --type native --yes --json
+supernote-module add my-module --type native --yes --json
 supernote-module validate --all --json
 ```
 
 Scripts should use an explicit subcommand, inspect the exit status, and parse
-JSON rather than normal human wording.
+JSON instead of normal human wording.
 
 ## Exit codes
 

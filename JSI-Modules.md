@@ -1,37 +1,40 @@
 # JSI Modules
 
-The **JSI Module** backend generates a synchronous C++ interface using React
-Native's JavaScript Interface (JSI). It is a supported generator backend;
-generation, Android compilation, and execution by the target PluginHost remain
-separate gates.
+JSI exposes C++ functions synchronously to JavaScript. It is a supported
+generator backend. Use it only for short operations and only after verifying
+that the target PluginHost can load the generated library.
 
-## Use JSI only when
+> **Current limitation:** The enforcing retail configuration tested by the
+> project blocked execution of the generated JSI library. Generation and
+> compilation may still succeed. Use JNI unless JSI has been verified on the
+> exact target environment.
 
-- JavaScript truly needs the result synchronously;
-- every export is short, deterministic, and safe on the JavaScript thread;
-- the exact PluginHost and React Native/JSI libraries are compatible;
-- the linker namespace and enforcing SELinux policy permit the extracted `.so`
-  to execute.
+See [Compatibility](Compatibility) for the dated device evidence and technical
+details.
 
-Do not use JSI for file or network I/O, waits, locks, compression, long parsing,
-or unpredictable computation. Use JNI for C/C++ work that can be asynchronous.
+## When JSI is appropriate
 
-## Generate a module
+- JavaScript genuinely needs a synchronous result.
+- The operation is short and safe on the JavaScript thread.
+- JSI has executed on the target device, firmware, and PluginHost.
+
+Do not use JSI for blocking or long-running work, including file access,
+network access, locks, or large computations.
+
+## Generate the module
 
 ```bash
 supernote-module doctor --type jsi
-supernote-module add local-math-jsi --type jsi --yes
 ```
 
-The derived JavaScript name is `MathJsi` and the Android namespace is
-`com.example.math_jsi`.
+Then create it using [Add a Module](Add-a-Module), choosing **JSI Module**.
 
-## Write and call the export
+## Write and call the function
 
-Edit:
+Edit a C++ file below:
 
 ```text
-local_modules/local-math-jsi/android/src/main/cpp/math.cpp
+local_modules/<package>/android/src/main/cpp/
 ```
 
 ```cpp
@@ -44,48 +47,19 @@ double add(double left, double right) {
 Call it synchronously—do not use `await`:
 
 ```typescript
-import MathJsi from 'local-math-jsi';
+import FastMath from 'fast-math-jsi';
 
-const total = MathJsi.add(20, 22);
+const total = FastMath.add(20, 22);
 ```
 
-Errors are synchronous too. The same C/C++ signature and ownership rules as JNI
-apply.
+Errors are synchronous too. The same C/C++ signature rules as JNI apply.
 
-## Three support gates
-
-1. **Generation:** this tool creates HostFunctions, declarations, a loader,
-   build wiring, and autolinking.
-2. **Compilation:** the parent project must resolve compatible React Native/JSI
-   headers and build the module `.so`.
-3. **Execution:** PluginHost must expose compatible libraries, load the child
-   library, install the runtime functions, and receive SELinux permission to
-   execute it from the extracted plugin location.
-
-This repository implements and tests the first gate. Its CI does not prove the
-second or third.
-
-Project-maintainer device testing on 2026-07-30 found that the generated loading
-pattern executed on a userdebug/permissive configuration, while an enforcing
-retail configuration denied execution of the extracted `.so` with `dlopen ...
-Permission denied` and an SELinux `{ execute }` denial. Permissive success is
-not retail support.
-
-This matches the current official [Plugin Principles](https://docs.supernote.com/en/principle),
-which describe Java/TurboModule access followed by Java-to-C/C++ and do not
-promise direct JS/TS-to-C/C++ calls.
-
-## Regenerate and validate
+## Validate
 
 ```bash
-supernote-module validate local-math-jsi --build --verbose
+supernote-module validate fast-math-jsi --build
 ```
 
-A successful generated-module build still does not prove that PluginHost can
-execute the library. In the existing plugin's normal logs, filter for the
-generated `SupernoteJsiMathJsi` tag and `ReactNativeJS`.
-
-If logs show `Permission denied` or `avc: denied { execute }`, use Native/JNI or
-obtain firmware/PluginHost support for an executable library location. The
-generator cannot modify SELinux policy. See [Compatibility](Compatibility) and
-[Troubleshooting](Troubleshooting).
+Validation can compile the generated module, but it cannot prove that
+PluginHost will execute it. Add `--verbose` when diagnosing a failed build; see
+[Troubleshooting](Troubleshooting) for generated log tags and denial messages.

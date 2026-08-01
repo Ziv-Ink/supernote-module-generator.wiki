@@ -1,30 +1,27 @@
 # Export Functions
 
-The generator discovers marked Kotlin/Java methods or C++ functions and creates
-the bridge, registration, and TypeScript declaration needed by the existing
-plugin.
+The generator finds marked Kotlin/Java methods or C++ functions and creates the
+bridge and TypeScript declaration for each export.
 
-## Generator names
+By default, JavaScript uses the source function name. Override it when needed:
 
-| Name | Controls |
-| --- | --- |
-| Package name | `local_modules/` path, local dependency, import string, and metadata identity |
-| JavaScript name | Generated Native/JSI object and declarations |
-| Android namespace | Kotlin/Java package and generated source path |
-| Export name | Function property exposed on the generated object |
-
-For package `local-math`, the generator derives JavaScript name `Math` and
-namespace `com.example.math`. Explicit CLI options override those suggestions.
-
-## Kotlin and Java exports
-
-Write `.kt` or `.java` below the generated implementation path:
-
-```text
-local_modules/<package>/android/src/main/java/<namespace-path>/
+```kotlin
+@SupernoteExport(name = "greet")
+fun makeGreeting(name: String): String = "Hello, $name"
 ```
 
-Use the annotation generated for that module:
+```cpp
+// @SupernoteExport(name = "greet")
+std::string makeGreeting(std::string name) {
+  return "Hello, " + name;
+}
+```
+
+Export names must be unique and JavaScript-safe.
+
+## Kotlin and Java
+
+Use the annotation generated for the module:
 
 ```kotlin
 import com.example.math.nativemodule.annotation.SupernoteExport
@@ -32,90 +29,69 @@ import com.example.math.nativemodule.annotation.SupernoteExport
 class Example {
   @SupernoteExport
   fun add(left: Double, right: Double): Double = left + right
-
-  @SupernoteExport(name = "greet")
-  fun makeGreeting(name: String): String = "Hello, $name"
 }
 ```
 
-The processor accepts:
+### Supported
 
 - public instance methods on concrete public classes;
+- public constructors taking `ReactApplicationContext`, Android `Context`, or
+  no arguments;
 - unique export names;
-- a public constructor taking `ReactApplicationContext`, Android `Context`, or
-  no arguments, in that preference order.
+- the boundary types in the table below.
 
-It rejects suspend, inline, operator, static, generic, extension, and vararg
-exports.
+### Not supported
 
-| Kotlin/Java boundary | Generated TypeScript | Call behavior |
+- suspend, inline, operator, or static methods;
+- generics, extension methods, or varargs;
+- nullable values, collections, arrays, callbacks, and arbitrary objects;
+- unsupported constructors or boundary types.
+
+| Kotlin/Java boundary | TypeScript | Call behavior |
 | --- | --- | --- |
 | `Boolean` / `boolean` | `boolean` | Promise when returned |
 | `Double` / `double` | `number` | Promise when returned |
 | `String` | `string` | Promise when returned |
-| `Unit` / `void` return | `void` | Fire-and-forget |
+| `Unit` / `void` return | `void` | Call without `await` |
 
-Nullable values, collections, arrays, objects, integer-specific types, floats,
-callbacks, and arbitrary Android objects are not supported by this generator.
+## C and C++
 
-```typescript
-import Math from 'local-math';
-
-const total = await Math.add(20, 22);
-Math.setEnabled(true); // Unit/void export
-```
-
-## C and C++ exports
-
-Write JNI or JSI implementation below:
-
-```text
-local_modules/<package>/android/src/main/cpp/
-```
-
-Place the marker immediately before a top-level C++ definition:
+Place the marker immediately before a top-level definition:
 
 ```cpp
 // @SupernoteExport
 double add(double left, double right) {
   return left + right;
 }
-
-// @SupernoteExport(name = "greet")
-std::string makeGreeting(std::string name) {
-  return "Hello, " + name;
-}
 ```
 
-Supported boundary types are exactly `bool`, `double`, and UTF-8 `std::string`
-by value, plus `void` returns. `noexcept` is supported.
+### Supported
 
-The generator rejects overloaded, namespaced, templated, `static`, `inline`,
-`constexpr`, `extern "C"`, variadic, pointer, reference, default-argument, and
-decorated export signatures. Parameters and export names must be unique and
-explicitly named.
+- top-level definitions in `.cc`, `.cpp`, or `.cxx`;
+- `bool`, `double`, and UTF-8 `std::string` by value;
+- `void` returns and `noexcept`;
+- explicitly named parameters;
+- an optional export-name override.
 
-`.cc`, `.cpp`, and `.cxx` files may export. `.c` files compile as C23 and may
-provide internal helpers, but cannot contain export markers. Generated bindings
-and C++ sources compile as C++23.
+### Not supported
 
-JNI value returns use Promises:
+- overloads, namespaces, or templates;
+- pointers or references;
+- variadic or default arguments;
+- `static`, `inline`, `constexpr`, or `extern "C"` exports;
+- decorated signatures or export markers in `.c` files.
 
-```typescript
-import MathJni from 'local-math-jni';
-const total = await MathJni.add(20, 22);
-```
+C files compile as C23 and may provide helpers. C++ and generated bindings
+compile as C++23. Generated JNI code transports strings as UTF-8 byte arrays,
+not JNI modified UTF-8.
 
-JSI returns and errors are synchronous:
+## JavaScript call model
 
-```typescript
-import MathJsi from 'local-math-jsi';
-const total = MathJsi.add(20, 22);
-```
+| Backend | Returned value | Example |
+| --- | --- | --- |
+| Native | Promise | `const total = await Math.add(20, 22);` |
+| JNI | Promise | `const total = await MathJni.add(20, 22);` |
+| JSI | Synchronous | `const total = MathJsi.add(20, 22);` |
 
-## Ownership at the export boundary
-
-The implementation files above are user-owned and preserved by Update.
-Generated annotations, processors, bridges, bindings, declarations,
-registration, Gradle, and CMake are generator-owned and replaceable. Remove
-deletes the complete generated module, including implementation source.
+For editable and replaceable files, see
+[Files the Generator Creates](Generated-Files-and-Integration).

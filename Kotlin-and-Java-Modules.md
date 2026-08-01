@@ -1,63 +1,64 @@
 # Kotlin and Java Modules
 
-The CLI calls this backend **Native Module**. Use it for Kotlin/Java libraries
-and Android APIs. Value-returning exports are Promise-based in JavaScript.
+The CLI calls this backend **Native Module**. Use it for Android APIs and
+Kotlin or Java libraries. Value-returning functions use Promises in JavaScript.
 
-## Generate a module
+Create the module using [Add a Module](Add-a-Module), choosing **Native
+Module**.
 
-Interactive:
+## File to edit
 
-```bash
-supernote-module
-```
-
-Choose **Add module** and **Native Module**.
-
-Repeatable command:
-
-```bash
-supernote-module add local-math --type native --yes
-```
-
-For `local-math`, the default identities are JavaScript name `Math` and Android
-namespace `com.example.math`.
-
-## Write an export
-
-The generated starter file is:
+Write `.kt` or `.java` files below:
 
 ```text
-local_modules/local-math/android/src/main/java/com/example/math/Example.kt
+local_modules/<package>/android/src/main/java/<namespace-path>/
 ```
 
-```kotlin
-package com.example.math
+The starter implementation is `Example.kt`.
 
-import com.example.math.nativemodule.annotation.SupernoteExport
+## Kotlin example
+
+```kotlin
+package com.example.calculator
+
+import com.example.calculator.nativemodule.annotation.SupernoteExport
 
 class Example {
   @SupernoteExport
   fun add(left: Double, right: Double): Double = left + right
-
-  @SupernoteExport(name = "greet")
-  fun makeGreeting(name: String): String = "Hello, $name"
 }
 ```
 
-The annotation import is specific to the generated Android namespace. Java
-sources use the same annotation.
+## Java example
 
-## Call it
+Java uses the same generated annotation:
 
-```typescript
-import Math from 'local-math';
+```java
+package com.example.calculator;
 
-const total = await Math.add(20, 22);
-const message = await Math.greet('Supernote');
+import com.example.calculator.nativemodule.annotation.SupernoteExport;
+
+public class JavaExample {
+  @SupernoteExport
+  public double add(double left, double right) {
+    return left + right;
+  }
+}
 ```
 
-Use `await` for `Boolean`, `Double`, or `String` returns. A `Unit`/`void` export
-is fire-and-forget:
+The annotation import changes with the Android namespace selected for the
+module.
+
+## Call it from JavaScript
+
+```typescript
+import Calculator from 'local-calculator';
+
+const total = await Calculator.add(20, 22);
+```
+
+Use `await` for `Boolean`/`boolean`, `Double`/`double`, or `String` returns.
+Functions returning `Unit` or `void` are called without `await`:
 
 ```kotlin
 @SupernoteExport
@@ -67,7 +68,7 @@ fun setEnabled(enabled: Boolean) {
 ```
 
 ```typescript
-Math.setEnabled(true);
+Calculator.setEnabled(true);
 ```
 
 ## Constructor rules
@@ -81,22 +82,16 @@ in this preference order:
 
 Activity injection and arbitrary constructor parameters are not supported.
 
-## Regenerate and validate
+## After changing exports
 
 ```bash
-supernote-module validate local-math --build --verbose
+supernote-module validate local-calculator --build
 ```
 
-Run validation after changing exports because the Android/KSP step regenerates
-the module declarations and bridge. Then return to the existing plugin's normal
-workflow.
+The Android/KSP build regenerates declarations and the bridge. Add `--verbose`
+when diagnosing a failed build.
 
-## Editable and generated paths
-
-Your Kotlin/Java implementation below `android/src/main/java/` is preserved by
-Update, except generated packages. Do not edit the generated annotation,
-processor, bridge, registration, Gradle, wrapper, or declaration files. Remove
-deletes the entire module.
-
-See [Export Functions](Export-Functions) for the complete
-signature rules and [Managing Modules](Managing-Modules) before Update/Remove.
+Update preserves your Kotlin and Java implementation. See
+[Files the Generator Creates](Generated-Files-and-Integration) for the files
+Update may replace, and [Export Functions](Export-Functions) for all supported
+signatures.

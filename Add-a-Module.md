@@ -1,11 +1,10 @@
 # Add a Module
 
-Start with a Supernote plugin that already builds and works. This guide covers
-only what the native-module generator adds to that plugin.
+Start with a Supernote plugin that already builds and works.
 
-## 1. Confirm the generator can use the plugin
+## 1. Run from your plugin root
 
-Run commands from the existing plugin root. The generator requires:
+The generator requires:
 
 ```text
 PluginConfig.json
@@ -14,13 +13,13 @@ android/
 android/settings.gradle       # or settings.gradle.kts
 ```
 
-Check the generator and Native backend without changing files:
+Check the generator and the backend you plan to use without changing files:
 
 ```bash
 supernote-module doctor --type native
 ```
 
-Use `--type jni` or `--type jsi` when checking a C/C++ backend.
+Use `--type jni` or `--type jsi` for a C/C++ backend.
 
 ## 2. Generate `local-math`
 
@@ -30,27 +29,27 @@ supernote-module
 
 Choose **Add module**, then **Native Module**:
 
-| Prompt | Example | Generated meaning |
+| Prompt | Example | What it becomes |
 | --- | --- | --- |
 | Package name | `local-math` | `local_modules/local-math/`, dependency name, and import string |
 | Description | leave empty | Optional local package metadata |
-| JavaScript name | accept `Math` | Generated module object |
+| JavaScript name | accept `Math` | Object imported by JavaScript or TypeScript |
 | Android namespace | accept `com.example.math` | Kotlin/Java package and generated path |
-| Package version | accept `0.1.0` | Version of the generated local package |
-| Install the local dependency now? | Yes | Links the generated package with the existing plugin's package manager |
+| Package version | accept `0.1.0` | Version of the local package |
+| Install the local dependency now? | Yes | Links the package using your plugin's package manager |
 
-Package name, JavaScript name, and Android namespace must be unique among
-generator-managed modules. Update cannot rename them or change the backend.
+> **Note:** The package name, JavaScript name, and Android namespace must be
+> unique. Update cannot rename a module or change its backend.
 
-Equivalent non-interactive command:
+Non-interactive:
 
 ```bash
 supernote-module add local-math --type native --yes
 ```
 
-## 3. Implement the native function
+## 3. Write the function
 
-Edit the generated user-owned file:
+Edit:
 
 ```text
 local_modules/local-math/android/src/main/java/com/example/math/Example.kt
@@ -67,13 +66,13 @@ class Example {
 }
 ```
 
-Do not edit generated bridge, processor, registration, Gradle, or declaration
-files. See [Generated Files and Integration](Generated-Files-and-Integration)
-for the ownership boundary.
+Edit `Example.kt`; the other files in the package are generated. See
+[Files the Generator Creates](Generated-Files-and-Integration) before
+customizing anything else.
 
-## 4. Call the generated module
+## 4. Call the module
 
-Use the generated package's default import in the existing plugin:
+The generated package has one default export:
 
 ```typescript
 import Math from 'local-math';
@@ -85,38 +84,26 @@ Native and JNI value-returning exports use Promises. JSI exports return
 synchronously. [Export Functions](Export-Functions) lists the supported
 signatures and call models.
 
-## 5. Validate generated integration
+## 5. Validate it
 
 ```bash
-supernote-module validate local-math --build --verbose
+supernote-module validate local-math --build
 ```
 
-Plain Validate checks generated structure, parent integration, export scanning,
-and the local dependency link. `--build` additionally runs the existing
-plugin's Android `:app:assembleDebug` task to compile-check the generated
-integration.
+Validate checks that the generated package is linked correctly. `--build` also
+compiles it through your plugin's Android project. Add `--verbose` when
+diagnosing a failed build.
 
-If Add used `--skip-install`, link the generated package with the package
-manager already used by the plugin before validation:
+If Add used `--skip-install`, run the normal `npm install` or `yarn install`
+command for your plugin before validating.
 
-```bash
-npm install
-```
-
-or:
-
-```bash
-yarn install
-```
-
-After validation, return to the plugin's established build, installation, and
-debugging workflow. Those steps are intentionally documented by
-[Supernote](https://docs.supernote.com/), not duplicated here.
+Then build and test your plugin as usual. Use the
+[official Supernote documentation](https://docs.supernote.com/) for that
+workflow.
 
 ## Other backends
 
-- [JNI Modules](JNI-Modules) uses the same generated package flow with editable
-  C/C++ and Promise-based calls.
+- [JNI Modules](JNI-Modules) uses editable C/C++ and Promise-based calls.
 - [JSI Modules](JSI-Modules) uses editable C/C++ and synchronous calls, with
   additional host-runtime requirements.
 
