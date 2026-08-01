@@ -19,8 +19,8 @@ Add the parent Android assemble task:
 supernote-module validate local-math --build --verbose
 ```
 
-`--build` invokes `android/gradlew :app:assembleDebug`. It does not run
-`buildPlugin.sh`, produce a `.snplg`, install it, or qualify device runtime.
+`--build` invokes `android/gradlew :app:assembleDebug` to compile-check generated
+integration. It does not replace the existing plugin's established workflow.
 
 Validate everything managed by the generator:
 

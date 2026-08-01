@@ -90,9 +90,9 @@ with an explicit module or `--all`. Removal deletes user source too.
 supernote-module doctor [--type <all|native|jni|jsi>]
 ```
 
-Doctor defaults to strict `all`. Missing build requirements fail it; ADB,
-device, and SELinux checks are advisory. Doctor is not a complete plugin build
-or device qualification.
+Doctor defaults to strict `all`. Missing generator/build requirements fail it;
+device and SELinux observations are advisory. Doctor validates prerequisites
+for generated modules, not the surrounding plugin workflow.
 
 ## Automation examples
 

@@ -61,22 +61,18 @@ UTF-8.
 - Use `extern "C"` guards in headers when C++ calls C helpers.
 
 Supported boundary values are `bool`, `double`, and UTF-8 `std::string` by
-value, plus `void` returns. See [Exports and JavaScript API](Exports-and-JavaScript-API)
+value, plus `void` returns. See [Export Functions](Export-Functions)
 for restrictions.
 
-## Build and verify
+## Regenerate and validate
 
 ```bash
 supernote-module validate local-math-jni --build --verbose
-./buildPlugin.sh
 ```
 
-Then reinstall the resulting `.snplg` and inspect both bridge and JavaScript
-logs if a call fails:
-
-```bash
-adb logcat -d -s SupernoteNativeMathJni:V ReactNativeJS:V '*:S'
-```
+This regenerates bindings and compile-checks them through the existing parent
+Android project. Continue with the plugin's established workflow after the
+generator reports success.
 
 ## Ownership
 

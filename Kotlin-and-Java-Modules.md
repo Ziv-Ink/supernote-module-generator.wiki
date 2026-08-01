@@ -81,15 +81,15 @@ in this preference order:
 
 Activity injection and arbitrary constructor parameters are not supported.
 
-## Build and validate
+## Regenerate and validate
 
 ```bash
 supernote-module validate local-math --build --verbose
-./buildPlugin.sh
 ```
 
-On Windows PowerShell, use `\.\buildPlugin.ps1` for packaging. Build after
-changing exports because the Android/KSP step regenerates declarations.
+Run validation after changing exports because the Android/KSP step regenerates
+the module declarations and bridge. Then return to the existing plugin's normal
+workflow.
 
 ## Editable and generated paths
 
@@ -98,5 +98,5 @@ Update, except generated packages. Do not edit the generated annotation,
 processor, bridge, registration, Gradle, wrapper, or declaration files. Remove
 deletes the entire module.
 
-See [Exports and JavaScript API](Exports-and-JavaScript-API) for the complete
+See [Export Functions](Export-Functions) for the complete
 signature rules and [Managing Modules](Managing-Modules) before Update/Remove.

@@ -75,20 +75,15 @@ This matches the current official [Plugin Principles](https://docs.supernote.com
 which describe Java/TurboModule access followed by Java-to-C/C++ and do not
 promise direct JS/TS-to-C/C++ calls.
 
-## Build and diagnose
-
-Build as usual:
+## Regenerate and validate
 
 ```bash
 supernote-module validate local-math-jsi --build --verbose
-./buildPlugin.sh
 ```
 
-A successful build still does not prove execution. Reinstall and inspect:
-
-```bash
-adb logcat -d -s SupernoteJsiMathJsi:V ReactNativeJS:V '*:S'
-```
+A successful generated-module build still does not prove that PluginHost can
+execute the library. In the existing plugin's normal logs, filter for the
+generated `SupernoteJsiMathJsi` tag and `ReactNativeJS`.
 
 If logs show `Permission denied` or `avc: denied { execute }`, use Native/JNI or
 obtain firmware/PluginHost support for an executable library location. The

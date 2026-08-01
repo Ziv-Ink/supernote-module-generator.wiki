@@ -1,19 +1,19 @@
-**Supernote Module Generator**
+**Native module generator**
 
 - [[Home]]
-- [[Getting Started]]
+- [[Add a Module]]
 - [[Choosing a Module]]
 - [[Kotlin and Java Modules]]
 - [[JNI Modules]]
 - [[JSI Modules]]
-- [[Exports and JavaScript API]]
+- [[Export Functions]]
+- [[Generated Files and Integration]]
 - [[Managing Modules]]
 - [[CLI and Automation]]
 - [[Compatibility]]
 - [[Troubleshooting]]
-- [[How Modules Work]]
 
 ---
 
 [Source repository](https://github.com/Ziv-Ink/supernote-module-generator)  
-[Contributing](https://github.com/Ziv-Ink/supernote-module-generator/blob/main/CONTRIBUTING.md)
+[Official Supernote documentation](https://docs.supernote.com/)

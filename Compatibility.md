@@ -1,32 +1,48 @@
-# Compatibility
+# Generator Requirements and Backend Limits
 
-“Generated” means the Python tool can create files. It does not imply that the
-parent Android project compiled, PluginHost loaded the result, or a particular
-device executed it.
+This page describes requirements introduced or checked by the native-module
+generator. It does not duplicate the toolchain requirements for creating and
+building a Supernote plugin.
 
-This Wiki follows the default branch and may include unreleased changes. Check
-`supernote-module --version` and the repository
-[changelog](https://github.com/Ziv-Ink/supernote-module-generator/blob/main/CHANGELOG.md)
-when diagnosing an installed release.
+## Required starting point
 
-## Development tools
+The existing plugin must already build successfully and contain:
 
-| Component | Status | Enforcement or evidence |
-| --- | --- | --- |
-| Python | **Required:** 3.9+ | Package metadata; CI covers 3.9–3.13 |
-| React Native | **Official Supernote template:** 0.79.2 | Generated Gradle reads the parent version but does not reject another one |
-| Node.js | **Official recommendation:** current LTS, at least 18 | Doctor verifies availability, not an end-to-end install |
-| npm | Supported; no version pinned | Availability checked; real plugin linking is not in CI |
-| Yarn | Supported; no version pinned | Availability checked; modern Yarn variants are not qualified |
-| Java/JDK | Generated target 17; Doctor accepts 17+ | Official Supernote environment currently recommends JDK 19+; real template interaction remains unqualified |
-| Android SDK | **Required:** platform 35; official guide also requests Build-Tools 35.0.0 | Doctor checks `android-35/android.jar`, not Build-Tools |
-| Minimum Android API | Generated modules use API 27 | Template constant, not a device-support promise |
-| Android NDK | **JNI/JSI:** Clang accepting C23/C++23 for API 27 arm64 | Doctor runs compiler probes; no revision pinned |
-| CMake | **JNI/JSI:** 3.22.1+ | Generated build and Doctor enforce it |
-| ABI | **JNI/JSI:** `arm64-v8a` | Generated Gradle filters to arm64 |
+```text
+PluginConfig.json
+package.json
+android/
+android/settings.gradle       # or settings.gradle.kts
+```
 
-Use Supernote's [Environment Setup](https://docs.supernote.com/en/environment)
-for the parent project, then run:
+For the surrounding plugin environment, use the
+[official Supernote documentation](https://docs.supernote.com/).
+
+## Generator requirements
+
+| Requirement | Scope |
+| --- | --- |
+| Python 3.9+ | Runs the generator; repository CI covers 3.9–3.13 |
+| npm or Yarn already used by the plugin | Links the generated `file:` dependency unless `--skip-install` is selected |
+| Writable plugin root | Required for staged generation, parent integration, and transaction recovery |
+
+The generator supports npm and Yarn selection but does not pin or qualify a
+package-manager version. Conflicting lockfiles require an explicit
+`--package-manager` choice.
+
+## Generated Android constraints
+
+These values come from generated files and therefore matter even when the
+existing plugin already builds:
+
+| Generated constraint | Backend |
+| --- | --- |
+| `compileSdk 35`, `minSdk 27`, Java toolchain target 17 | Native, JNI, and JSI |
+| CMake 3.22.1+ | JNI and JSI |
+| NDK Clang accepting C23 and C++23 for Android API 27 | JNI and JSI |
+| `arm64-v8a` | JNI and JSI |
+
+Check only the backend being added:
 
 ```bash
 supernote-module doctor --type native
@@ -34,53 +50,52 @@ supernote-module doctor --type jni
 supernote-module doctor --type jsi
 ```
 
-## Host operating systems
+Doctor probes generator prerequisites and selected compiler features. It is not
+a substitute for the existing plugin's own environment checks.
 
-| Host | Status |
+## Host-path coverage
+
+| Generator host/path | Status |
 | --- | --- |
-| Linux | Python suite runs in GitHub Actions on 3.9–3.13; this is not Android packaging proof |
-| macOS | Python suite and installed-wheel generation smoke passed in the 2026-08-01 review; complete `.snplg` build was not run |
-| Windows | Code has PowerShell and `gradlew.bat` branches; CI has no Windows job, so support is expected rather than qualified |
-| Paths with spaces | Generator source checkout works with spaces; a target plugin root with spaces remains unqualified |
-| Non-ASCII paths | Not covered; use an ASCII plugin path until qualified |
+| Linux | Python suite runs in CI on 3.9–3.13 |
+| macOS | Python suite, wheel installation, and all-backend generation smoke tested |
+| Windows | Code has PowerShell and `gradlew.bat` paths; no Windows CI job |
+| Plugin paths containing spaces | Not qualified end to end |
+| Non-ASCII plugin paths | Not qualified |
 
-## Supernote devices and module status
+## Backend support boundaries
 
-No official per-device or firmware matrix exists for this generator.
+| Backend | Generator support | Additional boundary |
+| --- | --- | --- |
+| Native | Implemented and unit/integration tested | Parent project must compile the generated KSP/bridge output |
+| JNI | Implemented and binding-generation tested | Parent project must compile generated JNI/CMake output |
+| JSI | Implemented and loader/binding-generation tested | Target PluginHost, linker namespace, and SELinux policy must permit execution |
 
-| Capability | Generation | Repository build proof | Device/runtime status |
-| --- | --- | --- | --- |
-| Kotlin/Java | Implemented | Generated shape and KSP source unit-tested; no official-template package in CI | Matches official Java/TurboModule capability; no per-device qualification published |
-| Kotlin/Java + JNI | Implemented | Bindings unit-tested; no official-template Android/package build in CI | Matches official Java-to-C/C++ route; exact host still requires testing |
-| Synchronous JSI | Implemented | Loader/bindings unit-tested; no official-template build in CI | Host-, firmware-, linker-, and SELinux-dependent; blocked on the tested enforcing retail configuration |
+“Generated” is not the same claim as “compiled” or “executed.” Repository CI
+currently validates generator output but does not compile all three backends in
+a complete external plugin fixture.
 
 ## JSI support gates
 
-1. **Generation:** package, HostFunctions, loader, declarations, and autolinking.
-2. **Compilation:** parent project resolves compatible headers/libraries and
-   builds the `.so`.
-3. **Execution:** PluginHost loads the library and SELinux permits execution
-   from the extracted plugin directory.
+1. **Generation:** the tool creates the package, HostFunctions, loader,
+   declarations, and autolinking.
+2. **Compilation:** the existing parent project resolves compatible
+   React Native/JSI headers and builds the generated `.so`.
+3. **Execution:** PluginHost loads that library and device policy permits
+   execution from the plugin's extracted location.
 
-The first gate is implemented here. The second is absent from repository CI.
-For the third, maintainer testing on 2026-07-30 used PluginHost
-`1.00.26005190`, React Native `0.79.2`, arm64, on two Nomad configurations. The
-generated loading pattern ran on userdebug/permissive firmware, while enforcing
-retail firmware denied the extracted `.so` with `dlopen ... Permission denied`
-and an SELinux `{ execute }` denial. Both lacked the required permission;
-permissive mode bypassed enforcement.
+Maintainer testing on 2026-07-30 found that the generated loading pattern ran
+on a userdebug/permissive configuration. An enforcing retail configuration
+denied the extracted `.so` with `dlopen ... Permission denied` and an SELinux
+`{ execute }` denial. Permissive success is not proof for an enforcing target.
 
-Do not treat permissive success as retail support. Re-test the exact firmware,
-PluginHost, and enforcing policy before changing this status.
+Re-test the exact PluginHost, firmware, linker namespace, and SELinux policy
+before assuming JSI execution on another target. The generator cannot change
+device policy.
 
-## What is not yet proved in CI
+## Documentation version
 
-The Python suite does not currently:
-
-- install a real npm/Yarn Supernote fixture;
-- compile all three generated backends inside the official template;
-- run `buildPlugin.sh` and inspect a `.snplg`;
-- install and execute the result on a device;
-- qualify Windows or non-ASCII target paths.
-
-Report validation at the layer actually tested.
+The Wiki follows the default branch and may describe unreleased generator
+changes. Check `supernote-module --version` and the repository
+[changelog](https://github.com/Ziv-Ink/supernote-module-generator/blob/main/CHANGELOG.md)
+when working with an older generated module.
