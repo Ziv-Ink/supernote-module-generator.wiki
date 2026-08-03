@@ -1,19 +1,12 @@
-**Supernote Module Generator**
+# Supernote Module Generator
 
-- [[Home]]
-- [[Add a Module]]
-- [[Choosing a Module]]
-- [[Kotlin and Java Modules]]
-- [[JNI Modules]]
-- [[JSI Modules]]
-- [[Export Functions]]
-- [[Files the Generator Creates|Generated-Files-and-Integration]]
-- [[Update and Remove|Managing-Modules]]
-- [[CLI and Automation]]
-- [[Requirements and Compatibility|Compatibility]]
-- [[Troubleshooting]]
+- [Home](Home)
+- [Getting Started](Getting-Started)
+- [Kotlin and Java Modules](Kotlin-and-Java-Modules)
+- [Native JNI Modules](Native-JNI-Modules)
+- [JSI Modules](JSI-Modules)
 
 ---
 
 [Source repository](https://github.com/Ziv-Ink/supernote-module-generator)  
-[Official Supernote documentation](https://docs.supernote.com/)
+[Official Supernote documentation](https://docs.supernote.com)
