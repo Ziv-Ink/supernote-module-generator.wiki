@@ -8,7 +8,7 @@ Do not choose JSI only because you prefer C or C++. When the result can be retur
 
 ## When JSI is appropriate
 
-Use JSI when all of these are true:
+JSI is especially useful when:
 
 - JavaScript genuinely needs the result synchronously.
 - The operation is short and has predictable worst-case time.
@@ -17,16 +17,9 @@ Use JSI when all of these are true:
 
 Possible examples include short mathematical or geometric operations and small direct queries of native state.
 
-JSI is not appropriate for:
+JSI can also read files, use the network, wait for other work, or perform large computations. None of that is unsupported just because the API is synchronous.
 
-- File access.
-- Network access.
-- Waiting on another thread or process.
-- Contended locks.
-- Long or unbounded loops.
-- Large computations performed synchronously.
-
-Direct access does not make blocking work safe.
+The tradeoff is that JavaScript cannot continue until the exported function returns. If the call takes a long time, the plugin may appear frozen for that entire time. That may be acceptable when the blocking is deliberate; measure it on the target Supernote and decide based on your feature.
 
 ## Generate the module
 
@@ -167,7 +160,7 @@ Measure:
 - The worst realistic input.
 - Performance on the target Supernote rather than only a desktop.
 
-If the operation is expensive rather than merely frequent, use JNI or another asynchronous design.
+An expensive operation can still use JSI. If blocking JavaScript for its full duration is not acceptable, use JNI or another asynchronous design.
 
 ## Direct access and performance
 

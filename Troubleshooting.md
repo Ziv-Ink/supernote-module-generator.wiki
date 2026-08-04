@@ -314,9 +314,9 @@ A permission or SELinux denial occurs before the exported C++ function runs. Rew
 
 The function is running synchronously on the JavaScript thread.
 
-Reduce the work, reduce the input, cache the result, or move the operation behind a Native JNI Module with a Promise-based interface.
+JSI can perform file access, network access, waits, and long computations, but JavaScript remains blocked until the call returns.
 
-Do not use JSI for file access, network access, waiting, contended locks, or long unpredictable computation.
+If that blocking is not acceptable, reduce the work, reduce the input, cache the result, or move the operation behind a Native JNI Module with a Promise-based interface.
 
 ## An operation was interrupted
 

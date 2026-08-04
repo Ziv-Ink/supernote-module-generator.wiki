@@ -54,7 +54,7 @@ The generated Kotlin and JNI layers are **managed glue**, not the normal places 
 
 Choose a **JSI Module** only when JavaScript genuinely needs a direct, synchronous C++ API.
 
-JSI is useful for short operations that may be called frequently or must return immediately. The function normally runs on the JavaScript thread, so file access, network access, waiting, or long computations can freeze the plugin.
+JSI is useful for short operations that may be called frequently or must return immediately. It can also read files or perform large computations, but the function normally runs on the JavaScript thread, so JavaScript stays blocked until it returns.
 
 A successful build does not prove runtime support. The target PluginHost, firmware, linker namespace, and SELinux policy must allow the generated library to load and execute.
 
