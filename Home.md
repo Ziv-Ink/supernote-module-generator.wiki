@@ -1,96 +1,72 @@
 # Supernote Module Generator
 
-Supernote Module Generator (better name pending) is an easy-to-use CLI tool designed to help leverage the strengths of native code without the hassle and frustration of having to deal with all the boilerplate and code registration that is usually required for using native code in React Native.
+Supernote Module Generator adds native functionality to an **existing Supernote plugin**.
 
-This tool is intended for use with an existing Supernote plugin.  
-If you do not yet have a plugin project, please refer to the official documentation first:
+It does not create the plugin itself. This Wiki assumes that you already have a plugin that builds and runs, understand its basic project structure, and have read the [official Supernote plugin documentation](https://docs.supernote.com/).
 
-https://docs.supernote.com
+Most plugins should remain in JavaScript or TypeScript. Use this generator after your plugin reaches a point where it needs Android APIs, an existing native library, more control over expensive work, or a small synchronous API that JavaScript cannot provide cleanly.
 
-The rest of this wiki assumes that you have already made a Supernote plugin, understand its project structure, and have read the official plugin documentation.
+## What the generator does
 
-## Why native code?
+Adding native code to React Native normally requires more integration work than implementation work. Depending on the module type, you may need Android library setup, React Native registration, Kotlin or Java bridge code, JNI bindings, CMake configuration, JSI installation code, package linking, and TypeScript declarations.
 
-Most Supernote plugins can and should be written entirely in JavaScript or TypeScript.
+The generator creates and registers that boilerplate inside your current plugin. You choose a module type and names, then write the Kotlin, Java, C, or C++ code that belongs to your feature.
 
-Native code becomes useful when your plugin reaches a point where JavaScript is no longer enough. This normally happens because your plugin needs access to Android APIs, has reached a performance bottleneck, needs to use an existing native library, or some combination of the three.
+The generator does **not**:
 
-For Supernote plugins, native code generally means Kotlin or Java running on Android, or C and C++ compiled directly for the device.
+- Create, package, install, or debug the Supernote plugin itself.
+- Decide whether native code is actually faster for your workload.
+- Make an Android API or third-party library compatible with the target device.
+- Guarantee that a compiled JSI library can execute in the target PluginHost.
+- Preserve manual changes made inside files that the generator owns.
 
-Native code can let your plugin:
+## Choose a module type
 
-- Access Android APIs that are not exposed to JavaScript.
-- Use existing Kotlin, Java, C, or C++ libraries.
-- Move expensive processing out of JavaScript.
-- Avoid repeatedly sending large amounts of data through the normal React Native module system.
-- Expose a small synchronous API when JavaScript needs an immediate result.
-
-Native code is not automatically faster. A badly designed native module can still be slow, especially if it constantly sends small values back and forth between JavaScript and the native implementation. The module type you choose and the way you divide the work both matter.
-
-## What does this tool do?
-
-Adding native code to a React Native project normally requires a surprising amount of setup before you can write the code you actually care about.
-
-Depending on the module type, you may need to create and connect Kotlin or Java classes, React Native registration, Gradle configuration, JNI bindings, CMake configuration, C or C++ source files, JSI installation code, and TypeScript declarations.
-
-Supernote Module Generator creates and registers that boilerplate for you.
-
-You choose the type of module you need, answer a few questions, and the generator adds a local package to your existing plugin. Once the module has been generated, you can open the implementation files and start working on the feature that required native code in the first place.
-
-The goal is not to hide how native code works. You still need to understand the language, API, library, and performance decisions involved in your implementation. The goal is to remove the repetitive integration work and the many small registration mistakes that can prevent otherwise correct native code from working.
-
-## Modules
-
-When using Supernote Module Generator, there are three types of native modules, each with its own use cases.
-
-In the CLI, these are called **Native Module**, **Native JNI Module**, and **JSI Module**.
+| CLI type | You write | JavaScript call | Best fit |
+| --- | --- | --- | --- |
+| **Native Module** (`native`) | Kotlin or Java | Promise for returned values | Android APIs, Kotlin or Java libraries, and work that can be batched into a few larger calls |
+| **Native JNI Module** (`jni`) | C or C++ | Promise for returned values | C or C++ processing that can be asynchronous and may still need normal Android integration |
+| **JSI Module** (`jsi`) | C++ | Synchronous | Short, frequent operations that genuinely need to return directly to JavaScript |
 
 ### Native Module
 
-Choose a **Native Module** if your plugin needs access to Android APIs or existing Kotlin and Java libraries, or if you prefer implementing the native part of your plugin in Kotlin or Java rather than JavaScript, TypeScript, C, or C++.
+Choose a **Native Module** when Kotlin or Java is the natural implementation, when the feature needs Android APIs, or when you want to use an Android or JVM library.
 
-Native Modules are also a good choice for performance-sensitive operations that can be grouped into a small number of larger calls. Communication between JavaScript and Kotlin or Java has some overhead, but when requests and updates are batched rather than sent individually, the bridge is often not the limiting factor.
+Returned values are exposed as Promises. The bridge has overhead, but it is often insignificant when each call performs a meaningful amount of work. Prefer one call that processes a stroke, page, or file over thousands of tiny calls.
 
-[Learn how to implement Native Modules](Kotlin-and-Java-Modules).
+[Implement a Kotlin or Java module](Kotlin-and-Java-Modules).
 
 ### Native JNI Module
 
-Choose a **Native JNI Module** if you need the performance, control, or library support of C or C++, but also want that code to work as part of a normal Android module with Kotlin, Java, Android APIs, and an asynchronous JavaScript interface.
+Choose a **Native JNI Module** when the implementation needs C or C++ but does not require JavaScript to receive the result synchronously.
 
-A Native JNI Module is the middle ground between a regular Native Module and a JSI Module. JavaScript still uses the same Promise-based interface as a regular Native Module, while generated Kotlin and JNI code connect React Native and Android to your C or C++ implementation.
+JavaScript calls a normal Promise-based Native Module. Generated Kotlin and JNI code then connects that module to your C or C++ function. This is normally the safest middle ground for native libraries, lower-level processing, and C or C++ code that must exist alongside Android integration.
 
-This is usually the best choice when a feature needs C or C++ processing but does not specifically need JavaScript to call it synchronously.
+The generated Kotlin and JNI layers are **managed glue**, not the normal place for persistent custom Kotlin implementation. When a feature needs substantial user-owned Kotlin or Java code, use a separate Native Module for that part or be prepared to maintain manual changes to generated files.
 
-[Learn how to implement Native JNI Modules](Native-JNI-Modules).
+[Implement a Native JNI module](Native-JNI-Modules).
 
 ### JSI Module
 
-Choose a **JSI Module** if you specifically need JavaScript to call C++ directly through a synchronous, low-overhead API.
+Choose a **JSI Module** only when JavaScript genuinely needs a direct synchronous C++ API.
 
-JSI is most useful for short operations that need to be called frequently or return a result immediately. Because JSI functions run on the JavaScript thread, long-running work can freeze the plugin until it finishes.
+JSI is useful for short operations that may be called frequently or must return immediately. The function normally runs on the JavaScript thread, so file access, network access, waiting, or long computation can freeze the plugin.
 
-JSI modules are implemented in C++. Other native languages with a C-compatible interface, such as Rust or Zig, can potentially be connected through a C or C++ wrapper, but the additional build configuration is not handled automatically by the generator.
+A successful build does not prove runtime support. The target PluginHost, firmware, linker namespace, and SELinux policy must allow the generated library to load and execute.
 
-Use JSI because your feature needs a direct synchronous API, not simply because you prefer writing C or C++. If you only need C or C++ processing and can return the result asynchronously, a Native JNI Module will usually be easier and safer.
+[Implement a JSI module](JSI-Modules).
 
-You must also verify that the PluginHost version and firmware you are targeting allow the generated native library to load and execute.
+## Where to start
 
-[Learn how to implement JSI Modules](JSI-Modules).
+- **Adding your first module:** [Getting Started](Getting-Started)
+- **Understanding the menu and commands:** [Using the CLI](Using-the-CLI)
+- **Updating, validating, or removing a module:** [Managing Modules](Managing-Modules)
+- **Recovering from an error:** [Troubleshooting](Troubleshooting)
 
-## Documentation
+The Wiki follows the current default branch. The exact behavior and options available in your installed version are shown by:
 
-### [Getting Started](Getting-Started)
-
-Install the generator, run Doctor, choose a module type, and generate your first module.
-
-### [Kotlin and Java Modules](Kotlin-and-Java-Modules)
-
-Everything needed to create, use, validate, update, and troubleshoot a Native Module written in Kotlin or Java.
-
-### [Native JNI Modules](Native-JNI-Modules)
-
-Everything needed to connect your plugin to C or C++ through JNI while keeping a Promise-based JavaScript interface.
-
-### [JSI Modules](JSI-Modules)
-
-Everything needed to expose synchronous C++ functions directly to JavaScript, including the important runtime limitations on Supernote.
+```bash
+supernote-module --version
+supernote-module --help
+supernote-module help add
+```
