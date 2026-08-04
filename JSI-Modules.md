@@ -6,8 +6,6 @@ Use it only when JavaScript genuinely needs to call C++ directly through a synch
 
 Do not choose JSI only because you prefer C or C++. When the result can be returned asynchronously, especially when the feature needs Android APIs or substantial Kotlin or Java integration, a [Native JNI Module](Native-JNI-Modules) is normally easier and safer.
 
-> **Current Supernote limitation:** Maintainer testing on July 30, 2026 found that the generated loading pattern could run in a userdebug or permissive configuration, while an enforcing retail configuration blocked execution of the extracted JSI library with a permission and SELinux denial. Generation and compilation can therefore succeed when runtime execution fails. Test the exact device, firmware, and PluginHost configuration you intend to support.
-
 Before continuing, complete [Getting Started](Getting-Started) or use [Using the CLI](Using-the-CLI#add).
 
 ## When JSI is appropriate
