@@ -2,8 +2,6 @@
 
 `supernote-module` is a command-line application with both a guided menu and direct commands.
 
-Direct commands are not only for automation. You can type part of a command in a normal terminal and let the CLI ask for the missing information.
-
 ## Three ways to run it
 
 ### Guided main menu

@@ -6,8 +6,6 @@ Use it only when JavaScript genuinely needs to call C++ directly through a synch
 
 Do not choose JSI only because you prefer C or C++. When the result can be returned asynchronously, especially when the feature needs Android APIs or substantial Kotlin or Java integration, a [Native JNI Module](Native-JNI-Modules) is normally easier and safer.
 
-Before continuing, complete [Getting Started](Getting-Started) or use [Using the CLI](Using-the-CLI#add).
-
 ## When JSI is appropriate
 
 Use JSI when all of these are true:
@@ -250,12 +248,3 @@ supernote-module remove fast-math-jsi
 ```
 
 Update preserves the complete `android/src/main/cpp/` tree. Remove deletes it.
-
-## Common problems
-
-See [Troubleshooting](Troubleshooting), especially:
-
-- [Doctor reports a CMake or NDK failure](Troubleshooting#doctor-reports-a-cmake-or-ndk-failure)
-- [JSI compiles but does not load](Troubleshooting#jsi-compiles-but-does-not-load)
-- [The plugin freezes after a JSI call](Troubleshooting#the-plugin-freezes-after-a-jsi-call)
-- [Update removed a custom change](Troubleshooting#update-removed-a-custom-change)

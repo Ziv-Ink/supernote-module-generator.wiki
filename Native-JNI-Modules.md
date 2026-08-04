@@ -15,8 +15,6 @@ JavaScript
 
 This is the middle ground between a Kotlin or Java Native Module and a direct synchronous JSI Module.
 
-Before continuing, complete [Getting Started](Getting-Started) or use [Using the CLI](Using-the-CLI#add).
-
 ## Important Kotlin and Android distinction
 
 The package contains generated Kotlin code because Kotlin loads the native library and connects React Native to JNI.
@@ -265,12 +263,3 @@ supernote-module remove native-math-jni
 ```
 
 Update preserves the complete `android/src/main/cpp/` tree. Remove deletes it.
-
-## Common problems
-
-See [Troubleshooting](Troubleshooting), especially:
-
-- [Doctor reports a CMake or NDK failure](Troubleshooting#doctor-reports-a-cmake-or-ndk-failure)
-- [An exported function does not appear](Troubleshooting#an-exported-function-does-not-appear)
-- [The Android build fails](Troubleshooting#the-android-build-fails)
-- [Update removed a custom change](Troubleshooting#update-removed-a-custom-change)

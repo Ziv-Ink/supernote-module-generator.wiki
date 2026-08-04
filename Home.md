@@ -5,17 +5,16 @@ Supernote Module Generator adds native functionality to an **existing Supernote 
 It does not create the plugin itself. 
 This Wiki assumes that you already have a plugin that builds and runs, understand its basic project structure, and have read the [official Supernote plugin documentation](https://docs.supernote.com/).
 
-If you are comfertable writing javascript/typescript and find no issue getting your plugins to work the way you want them to then you can stick with it.
-but if your plugin reaches a point where it needs to direclty call Android APIs, intigrate with an existing native library, or you simpley want to make your code more not slow, this gerator will help you deal with all the dull and messy boilerplate and help you get back to working on the code that actully matters for your project.
+If you are comfortable writing JavaScript/TypeScript and find no issue getting your plugins to work the way you want them to, then you can stick with it.
+But if your plugin reaches a point where it needs to directly call Android APIs, integrate with an existing native library, or you simply want to make your code more not slow, this generator will help you deal with all the dull and messy boilerplate and help you get back to working on the code that actually matters for your project.
 
 ## What the generator does
 
-Adding native code to React Native normally requires you to write much more boilerpate then anyone should be subjected to. 
+Adding native code to React Native normally requires you to write much more boilerplate than anyone should be subjected to.
 Depending on the module type, you may need Android library setup, React Native registration, Kotlin or Java bridge code, JNI bindings, CMake configuration, JSI installation code, package linking, and TypeScript declarations.
 
 The generator creates all that stuff for you inside your plugin.
-it gerates a module which in this context you can think of as a self contained code wrapper that connects the jvm or compiled libraries to javascript.
-all you have to do is choose the type and name of your module, then write the Kotlin, Java, C, or C++ code that belongs to your feature.
+All you have to do is choose the type and name of your module, then write the Kotlin, Java, C, or C++ code that belongs to your feature.
 
 The generator does **not**:
 

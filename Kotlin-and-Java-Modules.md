@@ -6,8 +6,6 @@ Use it when the feature needs Android APIs, an Android or JVM library, user-owne
 
 Returned values are exposed to JavaScript as Promises. Methods returning `Unit` or `void` are called without `await`.
 
-Before continuing, complete [Getting Started](Getting-Started) or generate the module through [Using the CLI](Using-the-CLI#add).
-
 ## Generate the module
 
 ```bash
@@ -241,12 +239,3 @@ supernote-module remove local-calculator
 ```
 
 Update preserves the user-owned Kotlin and Java implementation tree, excluding generator-owned subpackages. Remove deletes the complete package, including the implementation.
-
-## Common problems
-
-See [Troubleshooting](Troubleshooting), especially:
-
-- [An exported function does not appear](Troubleshooting#an-exported-function-does-not-appear)
-- [The module cannot be imported](Troubleshooting#the-module-cannot-be-imported)
-- [The Android build fails](Troubleshooting#the-android-build-fails)
-- [Update removed a custom change](Troubleshooting#update-removed-a-custom-change)
