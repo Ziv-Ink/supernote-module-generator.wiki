@@ -50,6 +50,12 @@ JSI generation requires CMake 3.22.1 or newer and an Android NDK whose Clang com
 
 Doctor checks the local toolchain. It cannot prove runtime support on a target Supernote.
 
+## C++ examples and C support
+
+This page uses C++ examples for clarity, but the same workflow and build setup apply to both C and C++ code.
+
+Exported `@SupernoteExport` definitions are C++ because the generated JSI boundary is C++23. C code is fully supported as implementation or helper code: put it in `.c` files and call it from a small exported C++ wrapper through a normal `extern "C"` header.
+
 ## What the generator handles
 
 The generator creates:
