@@ -298,6 +298,7 @@ Examples:
 supernote-module remove
 supernote-module remove local-math
 supernote-module remove local-math --yes
+supernote-module remove local-math --delete-build-files --yes
 supernote-module remove --all --yes
 ```
 
@@ -306,11 +307,18 @@ Options:
 | Option | Meaning |
 | --- | --- |
 | `--all` | Remove every managed module |
+| `--delete-build-files` | Also delete plugin build files and compiled binaries |
 | `--package-manager npm|yarn` | Manager used to refresh dependencies |
 | `--skip-install` | Skip the dependency refresh |
 | `-y`, `--yes` | Bypass typed confirmation for an explicit target |
 
 `--yes` is rejected when no module and no `--all` target were provided.
+
+Interactive Remove asks whether to delete plugin build files and compiled
+binaries after selecting the module. It defaults to No. Use
+`--delete-build-files` with `--yes` for the same cleanup in a script. The
+cleanup removes `build/`, `android/build/`, and `android/app/build/` when they
+exist.
 
 ## Doctor
 

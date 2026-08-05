@@ -176,10 +176,22 @@ supernote-module remove local-math
 
 Type the exact package name when asked.
 
+The CLI then asks whether to also delete plugin-level build files and compiled
+binaries. The default is No. This cleanup covers `build/`, `android/build/`,
+and `android/app/build/`; it does not affect source code outside the module
+being removed.
+
 Non-interactive removal:
 
 ```bash
 supernote-module remove local-math --yes
+```
+
+To include build-output cleanup in a non-interactive removal, add
+`--delete-build-files`:
+
+```bash
+supernote-module remove local-math --delete-build-files --yes
 ```
 
 Remove deletes:
@@ -189,6 +201,11 @@ Remove deletes:
 - The parent dependency declaration.
 - Generated parent registration for the module.
 - The dependency link after the package-manager refresh.
+
+With `--delete-build-files`, Remove also deletes the plugin's `build/`,
+`android/build/`, and `android/app/build/` directories, including generated
+packages and compiled binaries. This is optional because those outputs may be
+useful while investigating a build problem.
 
 Removal is not a way to reset only the generated files. Use Update for that.
 
