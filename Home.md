@@ -6,7 +6,7 @@ It does not create the plugin itself.
 This Wiki assumes that you already have a plugin that builds and runs, understand its basic project structure, and have read the [official Supernote plugin documentation](https://docs.supernote.com/).
 
 If you are comfortable writing JavaScript/TypeScript and find no issue getting your plugins to work the way you want them to, then you can stick with it.
-But if your plugin reaches a point where it needs to directly call Android APIs, integrate with an existing native library, or you simply want to make your code more not slow, this generator will help you deal with all the dull and messy boilerplate and help you get back to working on the code that actually matters for your project.
+But if your plugin reaches a point where it needs to directly call Android APIs, integrate with an existing native library, or you simply want to make your code faster, this generator will help you deal with all the dull and messy boilerplate and help you get back to working on the code that actually matters for your project.
 
 ## What the generator does
 
