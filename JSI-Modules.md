@@ -58,6 +58,7 @@ The generator creates:
 - The JavaScript wrapper.
 - TypeScript declarations.
 
+You can export two kinds of API: free C++ functions and persistent C++ objects.
 You write ordinary marked C++ functions and classes rather than HostFunctions,
 HostObjects, and runtime installation code.
 
@@ -121,6 +122,21 @@ private:
 Keep the implementation in an ordinary `.cpp` file. The generated binding
 includes the header; it does not include the `.cpp` file.
 
+```cpp
+// Counter.cpp
+#include "Counter.hpp"
+
+Counter::Counter(double initial) : value_(initial) {}
+
+double Counter::value() const noexcept {
+    return value_;
+}
+
+void Counter::increment(double amount) {
+    value_ += amount;
+}
+```
+
 Create and retain the native instance through the generated factory:
 
 ```typescript
@@ -129,11 +145,20 @@ import FastMath from 'fast-math-jsi';
 const counter = FastMath.Counter.create(10);
 counter.increment(5);
 console.log(counter.value());
+
+const otherCounter = FastMath.Counter.create(100);
+otherCounter.increment(1);
+console.log(otherCounter.value());
 ```
 
-The JavaScript object retains its C++ instance between calls. Its lifetime is
-managed automatically by JSI garbage collection and shared native ownership;
-there is no handle registry or explicit `destroy` function.
+Each call to `create` constructs an independent C++ instance. The JavaScript
+object retains that instance between method calls. Its lifetime is managed
+automatically by JSI garbage collection and shared native ownership.
+
+The generator creates the `jsi::HostObject` wrapper and owns the binding
+machinery. Your class stays ordinary C++: it does not inherit from a generated
+type, and you do not manage integer handles, a handle registry, or an explicit
+`destroy` function.
 
 Rename the JavaScript object without changing its C++ name when needed:
 
@@ -148,16 +173,40 @@ public:
 
 This exposes `FastMath.Document.create(path)`.
 
-Native objects currently support exactly one public constructor and public
-non-static instance methods. Constructor and method parameters may be `bool`,
-`double`, or `std::string`; method results may also be `void`. Ordinary `const`
-and bare `noexcept` qualifiers are supported.
+### Supported native-object API
 
-The first version does not support overloads, templates, inheritance, static
-methods, callbacks, promises, native-object parameters or results, JavaScript
-subclassing, or `new Counter()` syntax. Private and protected members remain
-native-only. Unsupported public methods are reported during generation instead
-of being silently omitted.
+Native objects currently support exactly one public constructor and public,
+non-static instance methods.
+
+| Position | Supported C++ types |
+| --- | --- |
+| Constructor parameters | `bool`, `double`, `std::string` |
+| Method parameters | `bool`, `double`, `std::string` |
+| Method results | `void`, `bool`, `double`, `std::string` |
+
+Methods may be unqualified, `const`, `noexcept`, or `const noexcept`.
+Parameter names are required. Default arguments are not supported.
+
+Normal C++ access rules apply. Only public constructors and methods form the
+JavaScript API. Private and protected members remain native-only. Public data
+fields are not exported. Remember that members before an explicit access label
+are private in a `class` and public in a `struct`.
+
+### Current limitations
+
+Native objects are JSI-only. The current boundary has these limits:
+
+- Exactly one callable public constructor; overloaded constructors are not
+  supported.
+- No overloaded methods, static methods, or async object methods.
+- No inheritance, templates, callbacks, promises, or JavaScript subclassing.
+- No native-object parameters or return values and no arbitrary C++ object
+  marshaling through parameters or results.
+- No default arguments.
+- No JavaScript `new`; construction uses `ObjectName.create(...)`.
+
+Unsupported public methods are reported during generation instead of being
+silently omitted.
 
 ## Supported values
 
@@ -173,7 +222,8 @@ constructors, and object methods.
 
 Pointers, references, structs, arrays, native objects, and other C++ types
 cannot cross as function or method arguments and results. Exported object
-instances remain inside their generated HostObject wrapper.
+instances are different: they remain inside their generated first-class
+HostObject wrapper and are accessed through the generated JavaScript methods.
 
 ## Rename the JavaScript function
 
