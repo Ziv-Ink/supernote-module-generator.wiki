@@ -49,7 +49,7 @@ Exported `@SupernoteExport` definitions are C++ because the generated JSI bounda
 
 The generator creates:
 
-- C++ HostFunctions.
+- C++ HostFunctions and native-object HostObject wrappers.
 - Conversion between supported JavaScript and C++ values.
 - Native installation into the JavaScript runtime.
 - Kotlin loading code.
@@ -58,7 +58,8 @@ The generator creates:
 - The JavaScript wrapper.
 - TypeScript declarations.
 
-You write ordinary marked C++ functions rather than HostFunctions and runtime installation code.
+You write ordinary marked C++ functions and classes rather than HostFunctions,
+HostObjects, and runtime installation code.
 
 ## Where to write your code
 
@@ -95,6 +96,69 @@ Do not use `await`. The C++ function returns before JavaScript continues.
 
 Errors are synchronous as well.
 
+## Export a native C++ object
+
+Define the object in a header below `android/src/main/cpp/` and place the marker
+immediately before the complete class or struct definition:
+
+```cpp
+// Counter.hpp
+#pragma once
+
+// @SupernoteExportObject
+class Counter {
+public:
+    Counter(double initial);
+
+    double value() const noexcept;
+    void increment(double amount);
+
+private:
+    double value_;
+};
+```
+
+Keep the implementation in an ordinary `.cpp` file. The generated binding
+includes the header; it does not include the `.cpp` file.
+
+Create and retain the native instance through the generated factory:
+
+```typescript
+import FastMath from 'fast-math-jsi';
+
+const counter = FastMath.Counter.create(10);
+counter.increment(5);
+console.log(counter.value());
+```
+
+The JavaScript object retains its C++ instance between calls. Its lifetime is
+managed automatically by JSI garbage collection and shared native ownership;
+there is no handle registry or explicit `destroy` function.
+
+Rename the JavaScript object without changing its C++ name when needed:
+
+```cpp
+// @SupernoteExportObject(name = "Document")
+class NativeDocument {
+public:
+    NativeDocument(std::string path);
+    double pageCount() const;
+};
+```
+
+This exposes `FastMath.Document.create(path)`.
+
+Native objects currently support exactly one public constructor and public
+non-static instance methods. Constructor and method parameters may be `bool`,
+`double`, or `std::string`; method results may also be `void`. Ordinary `const`
+and bare `noexcept` qualifiers are supported.
+
+The first version does not support overloads, templates, inheritance, static
+methods, callbacks, promises, native-object parameters or results, JavaScript
+subclassing, or `new Counter()` syntax. Private and protected members remain
+native-only. Unsupported public methods are reported during generation instead
+of being silently omitted.
+
 ## Supported values
 
 | C++ | JavaScript or TypeScript |
@@ -104,9 +168,12 @@ Errors are synchronous as well.
 | `std::string` | `string` |
 | `void` return | `void` |
 
-Strings are treated as UTF-8.
+Strings are treated as UTF-8. These value types apply to free functions, object
+constructors, and object methods.
 
-Pointers, references, structs, arrays, arbitrary objects, and other C++ types cannot cross the generated boundary directly. Convert to internal types after entering C++.
+Pointers, references, structs, arrays, native objects, and other C++ types
+cannot cross as function or method arguments and results. Exported object
+instances remain inside their generated HostObject wrapper.
 
 ## Rename the JavaScript function
 
@@ -126,6 +193,9 @@ Export names must be unique and valid JavaScript property names.
 ## C and C++ files
 
 Files ending in `.cc`, `.cpp`, or `.cxx` can contain exported functions.
+
+Exported object definitions must be in `.h`, `.hh`, `.hpp`, or `.hxx` headers.
+Their ordinary implementations remain in `.cc`, `.cpp`, or `.cxx` files.
 
 Files ending in `.c` compile as C23 and can contain helper code, but cannot contain `@SupernoteExport` functions. The generated JSI boundary is C++23.
 
