@@ -1,18 +1,10 @@
-# Supernote Module Generator
+## Supernote Module Generator V2
 
 - [Home](Home)
 - [Getting Started](Getting-Started)
-- [Using the CLI](Using-the-CLI)
-- [Managing Modules](Managing-Modules)
+- [CLI and Automation](Using-the-CLI)
+- [Source Intent, JSI, Types, Objects, and Async](JSI-Modules)
+- [Kotlin and Java](Kotlin-and-Java-Modules)
+- [Generated Native and JNI Routes](Native-JNI-Modules)
+- [Managing Features](Managing-Modules)
 - [Troubleshooting](Troubleshooting)
-
-## Module types
-
-- [Kotlin and Java Modules](Kotlin-and-Java-Modules)
-- [Native JNI Modules](Native-JNI-Modules)
-- [JSI Modules](JSI-Modules)
-
----
-
-[Source repository](https://github.com/Ziv-Ink/supernote-module-generator)  
-[Official Supernote documentation](https://docs.supernote.com/)

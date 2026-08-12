@@ -1,363 +1,230 @@
-# JSI Modules
+# Source Intent, JSI, Types, Objects, and Async
 
-The CLI calls this type **JSI Module**.
+JSI is V2's only JavaScript frontend. You do not create a special JSI feature.
+Instead, deliberately marked declarations from C++ or Kotlin/Java enter one
+common API model, and the generator selects the route to their implementation.
 
-Use it only when JavaScript genuinely needs to call C++ directly through a synchronous low-overhead API.
+## Explicit source intent
 
-Do not choose JSI only because you prefer C or C++. When the result can be returned asynchronously, especially when the feature needs Android APIs or substantial Kotlin or Java integration, a [Native JNI Module](Native-JNI-Modules) is normally easier and safer.
+The initial markers are composable and source-named:
 
-## When JSI is appropriate
+| Marker | Meaning |
+| --- | --- |
+| `SupernoteExport` | Generated/routable and JavaScript-public |
+| `SupernoteInternal` | Generated/routable but hidden from JavaScript |
+| `SupernoteAsync` | Explicit asynchronous Supernote semantics |
+| `SupernoteConstructor` | Select one constructor when automatic selection is ambiguous |
 
-JSI is especially useful when:
-
-- JavaScript genuinely needs the result synchronously.
-- The operation is short and has predictable worst-case time.
-- The operation may be called frequently enough that the normal Native Module path materially affects the feature.
-- The target PluginHost and device policy have been tested and allow the generated library to execute.
-
-Possible examples include short mathematical or geometric operations and small direct queries of native state.
-
-JSI can also read files, use the network, wait for other work, or perform large computations. None of that is unsupported just because the API is synchronous.
-
-The tradeoff is that JavaScript cannot continue until the exported function returns. If the call takes a long time, the plugin may appear frozen for that entire time. That may be acceptable when the blocking is deliberate; measure it on the target Supernote and decide based on your feature.
-
-## Generate the module
-
-```bash
-supernote-module doctor --type jsi
-supernote-module add fast-math-jsi --type jsi --yes
-```
-
-The examples below use:
-
-```text
-Package name:     fast-math-jsi
-JavaScript name: FastMath
-```
-
-JSI generation requires CMake 3.22.1 or newer and an Android NDK whose Clang compiler supports the generated C23 and C++23 code for `arm64-v8a`.
-
-Doctor checks the local toolchain. It cannot prove runtime support on a target Supernote.
-
-## C++ examples and C support
-
-This page uses C++ examples for clarity, but the same workflow and build setup apply to both C and C++ code.
-
-Exported `@SupernoteExport` definitions are C++ because the generated JSI boundary is C++23. C code is fully supported as implementation or helper code: put it in `.c` files and call it from a small exported C++ wrapper through a normal `extern "C"` header.
-
-## What the generator handles
-
-The generator creates:
-
-- C++ HostFunctions and native-object HostObject wrappers.
-- Conversion between supported JavaScript and C++ values.
-- Native installation into the JavaScript runtime.
-- Kotlin loading code.
-- CMake and Gradle configuration.
-- React Native registration.
-- The JavaScript wrapper.
-- TypeScript declarations.
-
-You can export two kinds of API: free C++ functions and persistent C++ objects.
-You write ordinary marked C++ functions and classes rather than HostFunctions,
-HostObjects, and runtime installation code.
-
-## Where to write your code
-
-Write C and C++ files below:
-
-```text
-local_modules/fast-math-jsi/android/src/main/cpp/
-```
-
-Update preserves this complete directory, including files you add and starter files you intentionally delete.
-
-Generated HostFunctions, loaders, registration, CMake, Gradle, package, metadata, and declaration files may be replaced by Update.
-
-## Export a C++ function
-
-Place `// @SupernoteExport` immediately before an ordinary top-level C++ function definition:
+C++ uses an exact own-line comment:
 
 ```cpp
 // @SupernoteExport
-double add(double left, double right) {
-    return left + right;
-}
+std::int32_t pageCount();
 ```
 
-Call it directly:
+Kotlin and Java use generated annotations:
 
-```typescript
-import FastMath from 'fast-math-jsi';
-
-const total = FastMath.add(20, 22);
+```kotlin
+@SupernoteExport
+fun pageCount(): Int = 42
 ```
 
-Do not use `await`. The C++ function returns before JavaScript continues.
+The declaration's source name is its API name. Initial V2 has no marker
+arguments, aliases, or separate function list in configuration.
 
-Errors are synchronous as well.
+Unmarked source is ignored even when it is `public`. This is intentional:
+changing ordinary language visibility must not silently change the JavaScript
+API.
 
-## Export a native C++ object
+## Public and internal calls
 
-Define the object in a header below `android/src/main/cpp/` and place the marker
-immediately before the complete class or struct definition:
+A public Kotlin implementation can use an internal generated route:
+
+```text
+JavaScript
+    -> JSI HostFunction
+    -> generated native adapter
+    -> JNI
+    -> Kotlin function
+```
+
+An internal declaration omits the JavaScript end of that chain:
+
+```text
+C++ generated caller
+    -> JNI
+    -> internal Kotlin function
+```
+
+Cross-language reachability and JavaScript visibility remain separate. An
+internal function can be generated and typed without appearing in
+`index.d.ts`.
+
+## Initial values
+
+The initial semantic values are exactly:
+
+| Meaning | C++ | Kotlin | Java | TypeScript |
+| --- | --- | --- | --- | --- |
+| `void` | `void` | `Unit` | `void` | `void` |
+| `bool` | `bool` | `Boolean` | `boolean` | `boolean` |
+| `int32` | `std::int32_t` or `int32_t` | `Int` | `int` | `number` |
+| `int64` | `std::int64_t` or `int64_t` | `Long` | `long` | `bigint` |
+| `float32` | `float` | `Float` | `float` | `number` |
+| `float64` | `double` | `Double` | `double` | `number` |
+| `string` | `std::string` | `String` | `String` | `string` |
+| `bytes` | `std::vector<std::byte>` | `ByteArray` | `byte[]` | `Uint8Array` |
+
+Strings use UTF-8 while crossing native/JNI boundaries. JavaScript itself does
+not have a UTF-8 string type.
+
+`int64` is always JavaScript `bigint`, never a `number`. Runtime BigInt behavior
+must still pass the minimum supported target-device gate before stable V2.
+
+Bytes use copy-based value semantics:
+
+```text
+Uint8Array input
+    -> copy only byteOffset..byteOffset+byteLength
+    -> implementation-owned bytes
+
+implementation result
+    -> copy
+    -> new owned Uint8Array
+```
+
+Empty arrays are valid. `null`, `ArrayBuffer`, other typed arrays, and implicit
+coercions are not accepted. Async work never retains a pointer into
+JavaScript-owned memory.
+
+The initial foundation defers nullable values, unsigned and smaller integers,
+enums, general arrays/lists, maps, structs, and zero-copy/shared buffers.
+Native objects follow the object model below rather than the scalar type table.
+
+## JavaScript-public objects
+
+Marking a class with `SupernoteExport` exposes the object type. It does not
+expose all public members:
 
 ```cpp
-// Counter.hpp
-#pragma once
+// @SupernoteExport
+class Document {
+ public:
+  explicit Document(std::string path);
 
-// @SupernoteExportObject
-class Counter {
-public:
-    Counter(double initial);
+  // @SupernoteExport
+  std::int32_t pageCount() const;
 
-    double value() const noexcept;
-    void increment(double amount);
-
-private:
-    double value_;
+  void rebuildCache();  // ordinary C++, ignored
 };
 ```
 
-Keep the implementation in an ordinary `.cpp` file. The generated binding
-includes the header; it does not include the `.cpp` file.
+With exactly one eligible public constructor, the generated API is
+conceptually:
 
-```cpp
-// Counter.cpp
-#include "Counter.hpp"
-
-Counter::Counter(double initial) : value_(initial) {}
-
-double Counter::value() const noexcept {
-    return value_;
-}
-
-void Counter::increment(double amount) {
-    value_ += amount;
-}
+```ts
+Document.create(path: string): Document;
+document.pageCount(): number;
 ```
 
-Create and retain the native instance through the generated factory:
+If more than one constructor is eligible, the generator does not guess. Mark
+the selected constructor with `SupernoteConstructor`. A public object with no
+eligible constructor is an error in initial V2.
 
-```typescript
-import FastMath from 'fast-math-jsi';
+Every regular method requires its own `SupernoteExport` or
+`SupernoteInternal`. Properties, object parameters/results, returned-only
+objects, inheritance, custom factories, and other advanced object forms are
+deferred.
 
-const counter = FastMath.Counter.create(10);
-counter.increment(5);
-console.log(counter.value());
+C++ HostObjects own a `std::shared_ptr` receiver. A JVM-backed HostObject owns
+one distinct JVM instance. An accepted async method retains its implementation
+receiver until physical work can no longer access it, even if JavaScript drops
+the wrapper or teardown settles the Promise earlier.
 
-const otherCounter = FastMath.Counter.create(100);
-otherCounter.increment(1);
-console.log(otherCounter.value());
+The generator does not add a per-object mutex or serial queue. Lifetime safety
+does not make user object state thread-safe; concurrent calls remain the
+implementation's responsibility.
+
+## Explicit async behavior
+
+Async is never inferred from a language feature:
+
+```text
+SupernoteExport
+    -> synchronous API returning T
+
+SupernoteExport + SupernoteAsync
+    -> asynchronous API returning Promise<T>
 ```
 
-Each call to `create` constructs an independent C++ instance. The JavaScript
-object retains that instance between method calls. Its lifetime is managed
-automatically by JSI garbage collection and shared native ownership.
+A normal blocking function with `SupernoteAsync` runs through the shared
+bounded worker executor. A supported Kotlin `suspend` implementation uses its
+coroutine adapter. Both routes have the same Promise, error, cancellation,
+teardown, and runtime-session behavior.
 
-The generator creates the `jsi::HostObject` wrapper and owns the binding
-machinery. Your class stays ordinary C++: it does not inherit from a generated
-type, and you do not manage integer handles, a handle registry, or an explicit
-`destroy` function.
+Kotlin `suspend` without `SupernoteAsync` is an error. An unknown future-like
+form is not guessed. Initial V2 does not expose `AbortSignal` or a custom
+operation object; it still uses one internal cooperative-cancellation mechanism
+for feature/runtime teardown and supported adapters.
 
-Rename the JavaScript object without changing its C++ name when needed:
+## Boundary errors and operation errors
 
-```cpp
-// @SupernoteExportObject(name = "Document")
-class NativeDocument {
-public:
-    NativeDocument(std::string path);
-    double pageCount() const;
-};
+Before an async operation is accepted, JavaScript contract mistakes throw
+synchronously:
+
+```text
+wrong argument count or JavaScript type -> TypeError
+integer mismatch or numeric range       -> RangeError
 ```
 
-This exposes `FastMath.Document.create(path)`.
+After successful validation, an async operation has one failure channel:
+Promise rejection. Synchronous bindings throw their failures directly.
 
-### Supported native-object API
+Generated APIs export one `SupernoteError` class:
 
-Native objects currently support exactly one public constructor and public,
-non-static instance methods.
+```ts
+type SupernoteErrorCode =
+  | "RESOURCE_EXHAUSTED"
+  | "CANCELLED"
+  | "FEATURE_CLOSED"
+  | "IMPLEMENTATION_ERROR"
+  | "INTERNAL";
 
-| Position | Supported C++ types |
-| --- | --- |
-| Constructor parameters | `bool`, `double`, `std::string` |
-| Method parameters | `bool`, `double`, `std::string` |
-| Method results | `void`, `bool`, `double`, `std::string` |
-
-Methods may be unqualified, `const`, `noexcept`, or `const noexcept`.
-Parameter names are required. Default arguments are not supported.
-
-Normal C++ access rules apply. Only public constructors and methods form the
-JavaScript API. Private and protected members remain native-only. Public data
-fields are not exported. Remember that members before an explicit access label
-are private in a `class` and public in a `struct`.
-
-### Current limitations
-
-Native objects are JSI-only. The current boundary has these limits:
-
-- Exactly one callable public constructor; overloaded constructors are not
-  supported.
-- No overloaded methods, static methods, or async object methods.
-- No inheritance, templates, callbacks, promises, or JavaScript subclassing.
-- No native-object parameters or return values and no arbitrary C++ object
-  marshaling through parameters or results.
-- No default arguments.
-- No JavaScript `new`; construction uses `ObjectName.create(...)`.
-
-Unsupported public methods are reported during generation instead of being
-silently omitted.
-
-## Supported values
-
-| C++ | JavaScript or TypeScript |
-| --- | --- |
-| `bool` | `boolean` |
-| `double` | `number` |
-| `std::string` | `string` |
-| `void` return | `void` |
-
-Strings are treated as UTF-8. These value types apply to free functions, object
-constructors, and object methods.
-
-Pointers, references, structs, arrays, native objects, and other C++ types
-cannot cross as function or method arguments and results. Exported object
-instances are different: they remain inside their generated first-class
-HostObject wrapper and are accessed through the generated JavaScript methods.
-
-## Rename the JavaScript function
-
-```cpp
-// @SupernoteExport(name = "greet")
-std::string make_greeting(std::string name) {
-    return "Hello, " + name;
+class SupernoteError extends Error {
+  readonly code: SupernoteErrorCode;
 }
 ```
 
-```typescript
-const message = FastMath.greet('Ziv');
+`IMPLEMENTATION_ERROR` means an unexpected user C++/Kotlin/Java failure.
+`INTERNAL` means generated/runtime machinery failed or violated an invariant.
+Backend exception class names are not a stable JavaScript API.
+
+## Sessions, teardown, and completion
+
+All generated features share one compiled plugin runtime component:
+
+```text
+process/platform services
+    -> runtime session
+    -> feature session
 ```
 
-Export names must be unique and valid JavaScript property names.
+Background work asks the runtime session to schedule a completion on the JS
+thread. It does not retain and later use a `jsi::Runtime*`. Runtime and feature
+generation identities prevent old work from completing against replacements.
 
-## C and C++ files
+Feature-only teardown rejects pending Promises while the runtime is healthy.
+Runtime teardown touches no JSI and drops late results. Running code is not
+forcefully killed; cancellation is cooperative, unavoidable work may finish,
+and its result is discarded after cancellation wins.
 
-Files ending in `.cc`, `.cpp`, or `.cxx` can contain exported functions.
+Normal completion, cancellation, and teardown atomically compete for one
+pending operation. Exactly one path can own JavaScript settlement.
 
-Exported object definitions must be in `.h`, `.hh`, `.hpp`, or `.hxx` headers.
-Their ordinary implementations remain in `.cc`, `.cpp`, or `.cxx` files.
+## Device boundary
 
-Files ending in `.c` compile as C23 and can contain helper code, but cannot contain `@SupernoteExport` functions. The generated JSI boundary is C++23.
-
-Use normal `extern "C"` guards when C++ calls C helper functions.
-
-## Export restrictions
-
-An exported function must be an ordinary top-level definition with explicitly named parameters.
-
-The generated boundary does not support:
-
-- Overloaded functions.
-- Functions inside namespaces.
-- Function templates.
-- Pointer or reference parameters and returns.
-- Variadic or default arguments.
-- `static`, `inline`, `constexpr`, or `extern "C"` exported functions.
-- Export markers in `.c` files.
-
-`noexcept` is supported.
-
-These restrictions apply only to the exported boundary.
-
-## The JavaScript thread
-
-A JSI function normally runs on the same thread that called it from JavaScript. JavaScript cannot continue until the function returns.
-
-Measure:
-
-- The complete call.
-- Conversion cost.
-- The worst realistic input.
-- Performance on the target Supernote rather than only a desktop.
-
-An expensive operation can still use JSI. If blocking JavaScript for its full duration is not acceptable, use JNI or another asynchronous design.
-
-## Direct access and performance
-
-JSI avoids the Promise-based Native Module path for supported values.
-
-It is most valuable for many short calls that truly need to be synchronous. It is not automatically faster for an entire feature.
-
-A single batched Native or JNI call can be simpler and faster than thousands of tiny JSI calls when the actual work dominates the bridge overhead.
-
-Choose based on data flow:
-
-- JSI for frequent, short, synchronous operations.
-- JNI for C or C++ work that can be requested asynchronously.
-- Native Module for Kotlin, Java, and Android APIs.
-
-## Android APIs and Kotlin or Java
-
-JSI gives JavaScript direct access to C++, not direct access to Android APIs.
-
-The generated package includes the Kotlin loading and Android registration required to install the JSI binding. That Kotlin is managed integration code.
-
-When the feature needs substantial custom interaction with Android services or user-owned Kotlin and Java code, use JNI or a separate Native Module.
-
-Manual changes to the generated loader or registration may be replaced by Update.
-
-## Other native languages
-
-Rust, Zig, Go, and other languages with a C-compatible ABI can potentially be called through a C or C++ wrapper in the JSI module.
-
-You are responsible for:
-
-- The additional compiler and Android target.
-- Static or shared library packaging.
-- Runtime requirements.
-- The wrapper.
-- CMake or Gradle changes.
-- Compatibility with PluginHost's loading environment.
-
-From JavaScript's point of view, the export remains a generated C++ JSI function.
-
-## Runtime support on Supernote
-
-A successful local build proves only that the package can compile.
-
-PluginHost must also:
-
-1. Provide a compatible React Native and JSI runtime.
-2. Load the generated library in a compatible linker namespace.
-3. Be allowed by Android and SELinux policy to execute the library from the plugin's extracted location.
-
-The generator cannot change firmware, PluginHost, linker namespaces, or SELinux policy.
-
-Success on a permissive or userdebug device does not prove support on an enforcing retail device.
-
-A `Permission denied` or SELinux `{ execute }` denial occurs before your exported implementation runs.
-
-## Validate after changing exports
-
-```bash
-supernote-module validate fast-math-jsi --build
-```
-
-For full compiler, linker, CMake, and Gradle output:
-
-```bash
-supernote-module validate fast-math-jsi --build --verbose
-```
-
-Validation scans the C++ source, regenerates the binding, and compiles the library. It cannot prove that PluginHost will execute it.
-
-## Update and remove
-
-See [Managing Modules](Managing-Modules).
-
-```bash
-supernote-module update fast-math-jsi
-supernote-module remove fast-math-jsi
-```
-
-Update preserves the complete `android/src/main/cpp/` tree. Remove deletes it.
+Generated code uses a repeatable per-runtime/classloader install path. It does
+not rely only on one process-wide `JNI_OnLoad` registration. Even so, a local
+compile cannot prove same-process PluginHost reload, runtime generation
+isolation, Promise completion, BigInt behavior, or teardown races. Those are
+target-device release gates.

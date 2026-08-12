@@ -1,258 +1,169 @@
-# Managing Modules
+# Managing Features
 
-The generator owns some files and preserves others. Understanding that boundary is the most important part of safely updating an existing module.
+A feature is the user-facing ownership unit. It is language-neutral and may
+contain both implementation families. The generated runtime/build component is
+plugin-wide and is refreshed as features are added, updated, or removed.
 
-## Managed modules
+## Know what you own
 
-A generated package contains:
+User-owned implementation normally lives below:
 
 ```text
-local_modules/<package-name>/.supernote-module.json
+local_modules/<package>/android/src/main/cpp/
+local_modules/<package>/android/src/main/java/
 ```
 
-That metadata identifies the package as managed by Supernote Module Generator.
+The generator owns the feature metadata, package entry points, TypeScript
+declarations, adapters, manifests, build wiring, and plugin runtime sources.
+The generated feature README identifies the ownership boundary for that
+version.
 
-The parent plugin also contains a local dependency such as:
+Do not place durable custom logic in generated JSI, JNI, KSP, Gradle, CMake, or
+TypeScript output. Put it in implementation source and express generated API
+intent with the supported markers.
 
-```json
-{
-  "dependencies": {
-    "local-math": "file:./local_modules/local-math"
-  }
-}
-```
+Before a large generator operation, keep the normal project safety net: commit
+your work, save a patch, or otherwise know which changes already belong to you.
 
-Native Modules can additionally add a generated registration block to `android/settings.gradle` or `android/settings.gradle.kts`.
+## List and validate features
 
-Do not copy only part of a generated package and expect Update to reconstruct its identity. Preserve the metadata file with the module.
-
-## User-owned implementation roots
-
-Update preserves these implementation roots:
-
-| Module type | Preserved implementation |
-| --- | --- |
-| Native Module | `android/src/main/java/<namespace-path>/`, excluding generated annotation, processor, bridge, and registration packages |
-| Native JNI Module | The complete `android/src/main/cpp/` directory |
-| JSI Module | The complete `android/src/main/cpp/` directory |
-
-Files outside those roots are generally generator-owned unless the generated README explicitly says otherwise.
-
-Generator-owned files can include:
-
-- `package.json`
-- JavaScript wrappers
-- TypeScript declarations
-- Gradle and CMake configuration
-- Kotlin or Java bridge and registration code
-- JNI registration and generated bindings
-- JSI HostFunctions and loader code
-- Generated metadata and README files
-
-Manual changes to generator-owned files may be replaced by Update.
-
-## Before Update or Remove
-
-Use version control or another backup method.
-
-A safe preparation is:
-
-```bash
-git status --short
-git diff
-```
-
-Then commit, stash, or save a patch for the files that matter.
-
-You do not need to commit unrelated work only to satisfy the generator. The goal is to make it possible to identify and restore changes if Update replaces a customization or Remove deletes the wrong package.
-
-## Safe Update workflow
-
-Run:
-
-```bash
-supernote-module update <package-name>
-```
-
-Update shows a plan before it executes in an interactive terminal. The plan identifies what will be replaced, preserved, and changed in the parent plugin.
-
-After Update:
-
-```bash
-git status --short
-git diff
-supernote-module validate <package-name> --build
-```
-
-Review the diff before continuing with unrelated work.
-
-There is no Update dry run and no built-in file-by-file diff. The displayed plan is a summary, not a substitute for version control.
-
-## What Update preserves
-
-For a Native Module, Update preserves the user implementation source below the selected Android namespace, except for generator-owned subpackages.
-
-For JNI and JSI, Update preserves the complete `android/src/main/cpp/` tree, including:
-
-- Files you added.
-- Starter implementation files you edited.
-- Starter files you intentionally deleted.
-
-Update can regenerate the package around that implementation.
-
-## What Update cannot change
-
-Update cannot rename:
-
-- The module type.
-- The npm package name.
-- The JavaScript name.
-- The Android namespace.
-- The package version stored in the module metadata.
-
-To change one of those values, create a new module and port the implementation.
-
-A safe backend-change workflow is:
-
-1. Back up the current implementation root.
-2. Add a new module with the desired type and names.
-3. Port the implementation and JavaScript calls.
-4. Validate and test the new module.
-5. Remove the old module only after the new one works.
-
-Do not expect `update` to convert Native to JNI or JNI to JSI.
-
-## Dependency refresh
-
-Update refreshes npm or Yarn only when package metadata or the local dependency link requires it.
-
-When both lockfiles exist, specify the manager:
-
-```bash
-supernote-module update local-math --package-manager yarn
-```
-
-`--skip-install` skips a required dependency refresh. It does not change which generated files Update replaces.
-
-## Validate
-
-Structural validation:
-
-```bash
-supernote-module validate local-math
-```
-
-Structural validation checks the module and its parent integration without running the full Android build.
-
-Build validation:
-
-```bash
-supernote-module validate local-math --build
-```
-
-Validate every managed module:
+Validate every managed feature:
 
 ```bash
 supernote-module validate --all
 ```
 
-Validate every module and continue far enough to report all failures:
+Run a structural check for one feature:
 
 ```bash
-supernote-module validate --all --build --verbose
+supernote-module validate document
 ```
 
-A module can be structurally valid while the Android build still fails because of implementation code, dependencies, Android tooling, or a third-party library.
-
-A JSI module can build successfully and still fail to load at runtime.
-
-## Remove one module
-
-Interactive removal:
+Add a build when compiler/linker evidence is needed:
 
 ```bash
-supernote-module remove local-math
+supernote-module validate document --build --verbose
 ```
 
-Type the exact package name when asked.
+Structural validation does not run a full Android build. A successful Android
+build still does not prove PluginHost device behavior.
 
-The CLI then asks whether to also delete plugin-level build files and compiled
-binaries. The default is No. This cleanup covers `build/`, `android/build/`,
-and `android/app/build/`; it does not affect source code outside the module
-being removed.
+## Update generated state
 
-Non-interactive removal:
+After upgrading the generator or changing feature integration, run:
 
 ```bash
-supernote-module remove local-math --yes
+supernote-module update document
 ```
 
-To include build-output cleanup in a non-interactive removal, add
-`--delete-build-files`:
+The update plan states which files are replaced, preserved, and changed in the
+parent plugin. Confirmation defaults to Yes. For automation:
 
 ```bash
-supernote-module remove local-math --delete-build-files --yes
+supernote-module update document --yes --plain
 ```
 
-Remove deletes:
+Update preserves C/C++ and Kotlin/Java implementation roots. It does not
+convert source, infer a permanent backend, or expose unmarked declarations.
 
-- The complete package below `local_modules/`.
-- The implementation source inside that package.
-- The parent dependency declaration.
-- Generated parent registration for the module.
-- The dependency link after the package-manager refresh.
+Marked-source discovery and final TypeScript generation are part of the
+Android KSP/common-codegen path. After changing annotations or C++ markers, run
+the build/generation step and inspect the regenerated `index.d.ts`.
 
-With `--delete-build-files`, Remove also deletes the plugin's `build/`,
-`android/build/`, and `android/app/build/` directories, including generated
-packages and compiled binaries. This is optional because those outputs may be
-useful while investigating a build problem.
+## Add another source family later
 
-Removal is not a way to reset only the generated files. Use Update for that.
+Starter selection is not feature metadata. A feature created with only a C++
+starter can later add Kotlin or Java source, and a Kotlin starter can later add
+C or C++ source. No conversion command is required.
 
-## Remove every module
+Use the established implementation roots, add deliberate markers only to
+declarations that need generated reachability, then update/build. The manifest
+and source scan derive the required routes.
+
+## Remove one feature
+
+Interactive removal requires the exact package name:
+
+```bash
+supernote-module remove document
+```
+
+For an unambiguous automated removal:
+
+```bash
+supernote-module remove document --yes --plain
+```
+
+Removal updates the parent dependency and shared plugin runtime. Implementation
+source is retained transactionally until parent changes, dependency refresh,
+and postcondition checks succeed.
+
+## Remove all managed features
+
+Interactive removal requires the exact phrase `REMOVE ALL`:
 
 ```bash
 supernote-module remove --all
 ```
 
-Interactive removal requires typing:
-
-```text
-REMOVE ALL
-```
-
-For non-interactive use:
+Automation must state both scope and confirmation:
 
 ```bash
-supernote-module remove --all --yes
+supernote-module remove --all --yes --plain
 ```
 
-Review the selected modules before approving this operation.
+This removes managed features only. It does not create a V1 maintenance branch,
+perform migration, or rewrite unrelated plugin source.
+
+## Build-output cleanup is separate
+
+Remove preserves build output by default. This is true even with `--yes`.
+
+To remove the documented plugin build directories as part of the transaction,
+pass the separate opt-in:
+
+```bash
+supernote-module remove document --delete-build-files --yes
+```
+
+The cleanup scope is exactly:
+
+```text
+build/
+android/build/
+android/app/build/
+```
+
+The option does not widen removal to caches elsewhere on the machine or to
+user-owned implementation outside the selected feature.
 
 ## Interrupted operations and recovery
 
-Add, Update, and Remove use transactional recovery. If an operation is interrupted, run the generator again before manually deleting its recovery file:
+Mutating operations stage changes and record a transaction journal before
+changing the plugin. On the next command, pending recovery runs before new work.
+
+If a command returns exit code `3`, read its recovery instructions. Do not
+delete the journal or staging directory blindly; they may be the only remaining
+copy of detached implementation source.
+
+Use:
 
 ```bash
-supernote-module
+supernote-module doctor --verbose
+git status --short
+git diff
 ```
 
-or rerun the relevant command.
+If automatic recovery cannot finish, preserve the journal and staged data while
+collecting the exact error.
 
-The generator attempts to restore or reconcile the interrupted operation at startup.
+## Version and release boundary
 
-Exit code `3` means automatic recovery is incomplete. Follow the recovery command printed by the CLI. Preserve the plugin and recovery files until the result is understood.
+V2 keeps the `supernote-module-generator` distribution and
+`supernote-module` command. Development builds use the `2.0.0` development or
+prerelease series. Stable `2.0.0` is reserved for the first release after all
+release gates pass.
 
-## Custom Gradle, CMake, loader, or bridge changes
-
-Sometimes a third-party library or unusual integration requires editing a generated file.
-
-When that is unavoidable:
-
-1. Commit or save a patch before editing.
-2. Document every generated file changed and why.
-3. Keep the custom change as small as possible.
-4. Expect to review and possibly reapply it after Update.
-5. Run a full build after every Update.
-
-Whenever possible, keep real implementation code inside the preserved implementation root and leave generated integration alone.
+Initial V2 has no V1 converter, compatibility mode, migration analyzer, or
+source rewriting. Preserved V1 history exists for implementation provenance,
+not as a supported input format.

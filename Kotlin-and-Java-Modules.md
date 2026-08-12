@@ -1,241 +1,211 @@
-# Kotlin and Java Modules
+# Kotlin and Java
 
-The CLI calls this type **Native Module**.
+KSP is V2's authoritative Kotlin/Java frontend. It reads what the JVM compiler
+actually sees, validates marked declarations, generates route-neutral JVM
+entry points where needed, and emits a deterministic versioned manifest. The
+common generator then merges those declarations with C/C++ semantics and owns
+JSI, JNI call-side code, TypeScript, naming, and cross-language validation.
 
-Use it when the feature needs Android APIs, an Android or JVM library, user-owned Kotlin or Java code, or performance-sensitive work that can be grouped into a few larger calls.
+Python does not parse Kotlin or Java source.
 
-Returned values are exposed to JavaScript as Promises. Methods returning `Unit` or `void` are called without `await`.
+## Source location
 
-## Generate the module
-
-```bash
-supernote-module doctor --type native
-supernote-module add local-calculator --type native --yes
-```
-
-The examples below use:
+Put Kotlin and Java implementation source below the feature's normal JVM root,
+for example:
 
 ```text
-Package name:      local-calculator
-JavaScript name:  Calculator
-Android namespace: com.example.calculator
+local_modules/document/android/src/main/java/com/example/document/
+├── DocumentApi.kt
+└── JavaDocument.java
 ```
 
-## Where to write your code
-
-Write Kotlin and Java files below:
-
-```text
-local_modules/local-calculator/android/src/main/java/com/example/calculator/
-```
-
-The exact path follows the Android namespace chosen during generation.
-
-The starter implementation is normally `Example.kt`. You can edit it, replace it, or add more Kotlin and Java files in the same user-owned source tree.
-
-Do not place implementation inside generated annotation, processor, bridge, or registration packages. Update may replace those files.
-
-## Export a Kotlin function
-
-Import the generated `SupernoteExport` annotation and place it on a public instance method:
+The generated annotations are available from:
 
 ```kotlin
-package com.example.calculator
-
-import com.example.calculator.nativemodule.annotation.SupernoteExport
-
-class Example {
-    @SupernoteExport
-    fun add(left: Double, right: Double): Double {
-        return left + right
-    }
-}
+import supernote.generated.annotations.SupernoteAsync
+import supernote.generated.annotations.SupernoteConstructor
+import supernote.generated.annotations.SupernoteExport
+import supernote.generated.annotations.SupernoteInternal
 ```
 
-Call it from JavaScript or TypeScript:
+Do not edit generated KSP manifests, adapters, JNI callers, JSI bindings, or
+the plugin runtime. Change source declarations, then run the generator/build.
 
-```typescript
-import Calculator from 'local-calculator';
+## Functions
 
-const total = await Calculator.add(20, 22);
-```
-
-The Android build scans the annotation and generates the React Native bridge and TypeScript declaration.
-
-## Export a Java function
-
-```java
-package com.example.calculator;
-
-import com.example.calculator.nativemodule.annotation.SupernoteExport;
-
-public class Example {
-    public Example() {}
-
-    @SupernoteExport
-    public double add(double left, double right) {
-        return left + right;
-    }
-}
-```
-
-The JavaScript call is unchanged:
-
-```typescript
-const total = await Calculator.add(20, 22);
-```
-
-Kotlin and Java can be used together in the same module.
-
-## Supported values
-
-| Kotlin or Java | JavaScript or TypeScript | Return behavior |
-| --- | --- | --- |
-| `Boolean` / `boolean` | `boolean` | Promise |
-| `Double` / `double` | `number` | Promise |
-| `String` | `string` | Promise |
-| `Unit` / `void` return | `void` | Direct call without `await` |
-
-The supported values can be used as parameters and return values.
-
-The generated boundary does not currently support nullable values, arrays, collections, callbacks, or arbitrary objects.
-
-Use richer types internally. Convert them to a small supported boundary, for example:
-
-- Encode structured data as a string.
-- Pass a few primitive parameters.
-- Store complex native state and expose small operations around it.
-
-## Rename the JavaScript function
-
-By default, the JavaScript function uses the Kotlin or Java method name.
-
-```kotlin
-@SupernoteExport(name = "greet")
-fun makeGreeting(name: String): String {
-    return "Hello, $name"
-}
-```
-
-```typescript
-const message = await Calculator.greet('Ziv');
-```
-
-Export names must be unique in the module and valid JavaScript property names.
-
-## Use Android APIs
-
-An exported class can request Android context through one of these public constructors, checked in this order:
-
-1. `ReactApplicationContext`
-2. `android.content.Context`
-3. A constructor with no arguments
-
-Example:
-
-```kotlin
-package com.example.calculator
-
-import android.content.Context
-import com.example.calculator.nativemodule.annotation.SupernoteExport
-
-class DeviceInfo(private val context: Context) {
-    @SupernoteExport
-    fun packageName(): String {
-        return context.packageName
-    }
-}
-```
-
-This is the main reason to choose a Native Module: implementation code is normal Kotlin or Java running as part of the Android application.
-
-Activity injection and arbitrary constructor parameters are not supported. Use the provided context to reach the Android service or API required by the feature.
-
-## Methods that return no value
+A Kotlin top-level function can be exported directly:
 
 ```kotlin
 @SupernoteExport
-fun setEnabled(enabled: Boolean) {
-    // Apply the setting.
+fun pageCount(): Int = 42
+```
+
+A static Java form is also valid:
+
+```java
+public final class DocumentApi {
+  private DocumentApi() {}
+
+  @SupernoteExport
+  public static long identity(long value) {
+    return value;
+  }
 }
 ```
 
-```typescript
-Calculator.setEnabled(true);
+Generated JavaScript is independent of the implementation language:
+
+```ts
+document.pageCount(): number;
+document.identity(value: bigint): bigint;
 ```
 
-A `Unit` or `void` method has no Promise to reject. If it throws, the generated module logs the exception but cannot return it to JavaScript.
+An internal function is available only to generated cross-language callers:
 
-Use a value-returning method when JavaScript needs to know whether the operation succeeded.
+```kotlin
+@SupernoteInternal
+fun rebuildPage(page: Int): Int = page + 1
+```
 
-Exceptions from a value-returning method reject the generated Promise with the error code:
+Unmarked public functions remain ordinary JVM code.
+
+## Initial values
+
+| Supernote value | Kotlin | Java | TypeScript |
+| --- | --- | --- | --- |
+| `void` | `Unit` | `void` | `void` |
+| `bool` | `Boolean` | `boolean` | `boolean` |
+| `int32` | `Int` | `int` | `number` |
+| `int64` | `Long` | `long` | `bigint` |
+| `float32` | `Float` | `float` | `number` |
+| `float64` | `Double` | `double` | `number` |
+| `string` | `String` | `String` | `string` |
+| `bytes` | `ByteArray` | `byte[]` | `Uint8Array` |
+
+JVM `byte` signedness does not alter data; bytes are raw 8-bit patterns. Inputs
+and results use copy-based value semantics. Nullable declarations are rejected
+until nullability is deliberately added.
+
+## Blocking and suspend async routes
+
+`SupernoteAsync` defines the API. `suspend` describes an implementation form:
+
+```kotlin
+@SupernoteExport
+@SupernoteAsync
+fun blockingLoad(page: Int): ByteArray = readPageBlocking(page)
+
+@SupernoteExport
+@SupernoteAsync
+suspend fun coroutineLoad(page: Int): ByteArray = readPage(page)
+```
+
+Both expose:
+
+```ts
+load(page: number): Promise<Uint8Array>;
+```
+
+The ordinary blocking implementation runs on the plugin's shared bounded
+worker executor. The supported Kotlin `suspend` form uses the generated
+coroutine completion adapter without occupying a worker while suspended.
+
+A `suspend` declaration without `SupernoteAsync` is an error. A normal
+non-suspend function does not become async unless it has explicit Supernote
+async intent.
+
+## JavaScript-owned JVM objects
+
+Initial V2 supports a narrow JVM-backed HostObject model:
+
+```kotlin
+@SupernoteExport
+class Document(private val handle: Long) {
+  @SupernoteExport
+  fun value(): Long = handle
+
+  @SupernoteExport
+  @SupernoteAsync
+  suspend fun load(page: Int): ByteArray = readPage(handle, page)
+
+  fun ordinaryHelper() = Unit
+}
+```
+
+Conceptually this generates:
+
+```ts
+Document.create(handle: bigint): Document;
+document.value(): bigint;
+document.load(page: number): Promise<Uint8Array>;
+```
+
+Each JavaScript object owns one distinct JVM instance. Only marked methods are
+generated. The one eligible public constructor becomes `create`; multiple
+eligible constructors require one explicit `SupernoteConstructor` selection.
+
+Object parameters/results, returned-only objects, properties, inheritance,
+custom factories, and advanced object forms are deferred. Constructor and
+method arguments must use the initial value set.
+
+An accepted async method owns an appropriate strong JVM handle until the
+underlying implementation can no longer access its receiver. Temporary JNI
+local references never serve as task-owned state.
+
+## Internal services and instance owners
+
+An internal class represents one lazily created service owner per feature
+session and owner declaration:
+
+```kotlin
+@SupernoteInternal
+class IndexService(private val context: Context) {
+  @SupernoteInternal
+  fun rebuild(page: Int): Int = page + 1
+}
+```
+
+Initial eligible injected constructor forms are conceptually:
 
 ```text
-LOCAL_NATIVE_MODULE_ERROR
+Api()
+Api(Context)
+Api(ReactApplicationContext)
 ```
 
-## Export restrictions
+`Context` values are runtime dependencies, not JavaScript arguments. Exactly
+one eligible constructor is selected; ambiguity or absence is an error. Kotlin
+top-level functions, Kotlin `object`, and valid static forms do not require an
+owner instance.
 
-The generator exports ordinary public instance methods on public concrete classes.
+Construction is lazy. One concurrent initialization attempt is shared by the
+calls that encounter it. A user constructor exception fails that call group as
+`IMPLEMENTATION_ERROR`, does not cache a broken owner, and permits a later new
+call to retry. Generated/runtime construction failure is `INTERNAL`.
 
-The exported boundary does not support:
+The owner belongs to its feature session. This caching does not make its state
+thread-safe; user code must synchronize concurrent access when necessary.
 
-- `suspend`, `inline`, `operator`, or static methods.
-- Generic or extension methods.
-- Varargs.
-- Nullable parameters or returns.
-- Arrays, collections, callbacks, or arbitrary objects.
-- Unsupported constructor parameters.
+## Class loading and references
 
-These features can still be used internally. Keep the exported method simple and call the more complex implementation behind it.
+The runtime session owns the plugin class loader used to resolve generated JVM
+entry points. Lookup and registration are repeatable for a new runtime and
+classloader generation. Process-global `JNI_OnLoad` alone is not a safe reload
+strategy.
 
-## Performance and batching
+Generated code scopes JNI locals, uses global/owned handles for state that
+outlives a call, attaches native worker threads through shared JVM services,
+and releases owned non-JS resources even after their JS session becomes
+inactive. These are generated implementation rules, not extra annotations a
+feature author manages.
 
-The expensive part is often not Kotlin or Java itself. It is repeatedly crossing between the isolated JavaScript and Android runtimes.
-
-Prefer:
-
-```text
-One JavaScript call
-→ Native code processes a complete stroke, page, file, or operation
-→ One result returns
-```
-
-Avoid one native call for every point, byte, or tiny state update.
-
-Measure the complete feature on the target Supernote before moving more code into native code. A batched Native Module is often simpler and fast enough.
-
-## Add Kotlin or Java libraries
-
-The generated package is a normal Android library, so dependencies can be added through Gradle.
-
-The generated Gradle files are generator-owned and may be replaced by Update. Save the change in version control or a patch and be prepared to reapply it after updating the module.
-
-The generator does not prove that a third-party library is compatible with the target Supernote Android version, permissions, firmware, or PluginHost.
-
-## Validate after changing exports
+## Rebuild after source changes
 
 ```bash
-supernote-module validate local-calculator --build
+supernote-module update document --yes
+supernote-module validate document --build --verbose
 ```
 
-For complete output:
-
-```bash
-supernote-module validate local-calculator --build --verbose
-```
-
-Run a build whenever an exported method is added, removed, renamed, or changes signature.
-
-## Update and remove
-
-See [Managing Modules](Managing-Modules).
-
-In summary:
-
-```bash
-supernote-module update local-calculator
-supernote-module remove local-calculator
-```
-
-Update preserves the user-owned Kotlin and Java implementation tree, excluding generator-owned subpackages. Remove deletes the complete package, including the implementation.
+KSP diagnostics include source locations and stable JVM declaration identity.
+The manifest schema is versioned; an incompatible version fails clearly rather
+than being guessed.

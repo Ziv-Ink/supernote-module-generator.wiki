@@ -1,265 +1,200 @@
-# Native JNI Modules
+# Generated Native and JNI Routes
 
-The CLI calls this type **Native JNI Module**.
+Native and JNI are V2 implementation routes, not user-facing feature types.
+One language-neutral feature may combine C, C++, Kotlin, and Java. The common
+generator decides whether each semantic binding uses a direct C++ call,
+JNI/JVM adapter, worker task, coroutine adapter, or HostObject method.
 
-Use it when the implementation needs the performance, control, or library support of C or C++, while JavaScript can use a Promise-based interface.
+```text
+feature source
+    -> language source models
+    -> common Supernote semantics
+    -> typed route/lowering plan
+    -> one plugin runtime and JSI frontend
+```
 
-A Native JNI Module remains a normal React Native Native Module from JavaScript's point of view:
+## Native source
+
+Put C and C++ source below a feature's native implementation root:
+
+```text
+local_modules/document/android/src/main/cpp/
+├── document.hpp
+├── document.cpp
+└── checksum.c
+```
+
+Initial V2 compiles ordinary C as C23 and C++ as C++23. C remains fully
+supported for implementation and library code, but direct Supernote markers
+belong to the C++ frontend. A marked declaration in a `.c` file is rejected
+with a source-located diagnostic.
+
+C code can expose an ordinary C ABI to marked C++:
+
+```c
+// checksum.c, ordinary C23 implementation
+#include <stdint.h>
+
+int32_t checksum_adjust(int32_t value) {
+  return value + 7;
+}
+```
+
+```cpp
+// document.cpp
+#include <cstdint>
+
+extern "C" std::int32_t checksum_adjust(std::int32_t value);
+
+// @SupernoteExport
+std::int32_t adjustedChecksum(std::int32_t value) {
+  return checksum_adjust(value);
+}
+```
+
+The `extern "C"` declaration is normal C/C++ interop. It is not Supernote
+export syntax. C23 also has `nullptr`; the generator must not treat its use as
+evidence that a `.c` file is C++.
+
+## Exact C++ markers
+
+C++ markers are exact own-line comments:
+
+```cpp
+// @SupernoteExport
+double pageCount();
+
+// @SupernoteInternal
+std::int32_t rebuildPage(std::int32_t page);
+
+// @SupernoteExport
+// @SupernoteAsync
+std::vector<std::byte> loadPage(std::int32_t page);
+```
+
+Aliases, arguments, unknown marker names, conflicting export/internal intent,
+async without export/internal reachability, and constructor markers on free
+functions are errors. Ordinary unmarked declarations are ignored.
+
+Initial canonical marked-C++ values are:
+
+```text
+void
+bool
+int32_t / std::int32_t
+int64_t / std::int64_t
+float
+double
+std::string
+std::vector<std::byte>
+```
+
+Do not assume similar-looking aliases, containers, pointers, references, or
+nullable forms are accepted.
+
+## Direct C++ route
+
+A synchronous C++ export is called inline from its JSI HostFunction:
+
+```text
+JavaScript call
+    -> validate and convert arguments
+    -> direct C++ call on the JS thread
+    -> convert result
+```
+
+Keep synchronous work short. A long synchronous implementation blocks the JS
+thread by definition.
+
+An explicitly async ordinary C++ function uses the shared bounded executor:
+
+```text
+JS call
+    -> validate/copy arguments
+    -> create Promise operation
+    -> shared worker executor
+    -> C++ implementation
+    -> JS-thread completion
+```
+
+Initial V2 does not infer native async behavior from `std::future` or an
+unknown callback type. Only deliberately supported adapters may change the
+lowering route.
+
+## JNI/JVM route
+
+A Kotlin/Java implementation is still presented to JavaScript through JSI:
 
 ```text
 JavaScript
-→ generated Kotlin Native Module
-→ generated JNI binding
-→ your C or C++ function
+    -> generated JSI binding
+    -> generated native JVM adapter
+    -> JNI
+    -> stable KSP-generated JVM entry point
 ```
 
-This is the middle ground between a Kotlin or Java Native Module and a direct synchronous JSI Module.
+KSP owns JVM descriptors, owner facts, source locations, nullability,
+constructor requirements, and `suspend` information. The common generator owns
+the semantic API, cross-language duplicate checks, final TypeScript names, and
+route choice.
 
-## Important Kotlin and Android distinction
+The JVM manifest and route plan keep JavaScript naming separate from stable JVM
+declaration identity. Renaming a public API does not redefine compiler-level
+source identity.
 
-The package contains generated Kotlin code because Kotlin loads the native library and connects React Native to JNI.
+## Internal cross-language routes
 
-That generated Kotlin is managed glue. It is not the normal user-owned location for a substantial custom Kotlin implementation.
+`SupernoteInternal` creates typed generated reachability without a JavaScript
+export. For example, generated C++ may call an internal Kotlin function through
+JNI, or a JVM adapter may call internal native functionality, without adding a
+property to the feature's TypeScript API.
 
-Use JNI when C or C++ performs the exported work and the generated Android layer is enough. When the feature also needs persistent custom Kotlin or Java methods, Android API orchestration, or a larger user-owned Android implementation, use a separate [Kotlin and Java Module](Kotlin-and-Java-Modules) for that part.
+Internal services are lazy per-feature-session owners. JavaScript-public JVM
+objects are different: every JS object owns one distinct JVM implementation
+instance.
 
-Manual changes to generated Kotlin, JNI, loading, registration, Gradle, or CMake files may be overwritten by Update.
+## One compiled plugin runtime
 
-## Generate the module
+V2 generates one actual runtime/build component per plugin. It contains shared
+process/JVM/worker services, runtime and feature sessions, generated bindings,
+and all routes required by the plugin's features.
+
+It is not enough to copy the same runtime source into several feature
+libraries: that would create multiple executors and process-like singletons.
+Logical feature ownership remains independent, while the compiled runtime unit
+is plugin-wide.
+
+Initial V2 does not publish a separately versioned runtime AAR/Maven/native
+binary and does not require PluginHost to provide a stable Supernote runtime
+ABI.
+
+## JNI lifetime and reload rules
+
+Generated code uses JavaVM-level shared services for thread attach/detach and
+stores the runtime session's plugin class loader. Long-lived JVM instances use
+owned global handles; call-local values use scoped local references.
+
+Same-process PluginHost reload can reuse the already loaded native library
+while supplying a new child classloader. Therefore V2 has a repeatable
+per-runtime/classloader registration and install path. It must not depend on
+`JNI_OnLoad` running again, and it must not use isolated copied libraries as a
+reload workaround.
+
+Late work carries runtime and feature generation identity. It cannot touch a
+destroyed runtime or accidentally complete against a replacement.
+
+## Build and inspect
 
 ```bash
-supernote-module doctor --type jni
-supernote-module add native-math-jni --type jni --yes
+supernote-module update document --yes
+supernote-module validate document --build --verbose
 ```
 
-The examples below use:
-
-```text
-Package name:     native-math-jni
-JavaScript name: NativeMath
-```
-
-JNI generation requires CMake 3.22.1 or newer and an Android NDK whose Clang compiler supports the generated C23 and C++23 code for `arm64-v8a`.
-
-## C++ examples and C support
-
-This page uses C++ examples for clarity, but the same workflow and build setup apply to both C and C++ code.
-
-Exported `@SupernoteExport` definitions are C++ because the generated JNI boundary is C++. C code is fully supported as implementation or helper code: put it in `.c` files and call it from a small exported C++ wrapper through a normal `extern "C"` header.
-
-## What the generator handles
-
-The generator creates:
-
-- The Kotlin-facing React Native Native Module.
-- JNI bindings and registration.
-- Native library loading.
-- CMake configuration.
-- React Native package registration.
-- The JavaScript wrapper.
-- TypeScript declarations.
-
-You do not need to write JNI symbol names, `JNI_OnLoad`, registration tables, or a handwritten wrapper for each exported function.
-
-## Where to write your code
-
-Write C and C++ files below:
-
-```text
-local_modules/native-math-jni/android/src/main/cpp/
-```
-
-Update preserves this complete directory, including files you add and starter files you intentionally delete.
-
-Other generated Android and package files are owned by the generator and may be replaced.
-
-## Export a C++ function
-
-Place `// @SupernoteExport` immediately before an ordinary top-level C++ function definition:
-
-```cpp
-// @SupernoteExport
-double add(double left, double right) {
-    return left + right;
-}
-```
-
-Call it through a Promise:
-
-```typescript
-import NativeMath from 'native-math-jni';
-
-const total = await NativeMath.add(20, 22);
-```
-
-The generator scans the marked definition, creates the JNI binding, and updates the TypeScript declaration.
-
-Do not write a second JNI wrapper for the exported function.
-
-## Supported values
-
-| C++ | JavaScript or TypeScript | Return behavior |
-| --- | --- | --- |
-| `bool` | `boolean` | Promise |
-| `double` | `number` | Promise |
-| `std::string` | `string` | Promise |
-| `void` return | `void` | Direct call without `await` |
-
-Strings are treated as UTF-8.
-
-Pointers, references, structs, arrays, arbitrary objects, and other C++ types cannot cross the generated boundary directly. Convert to internal types after the call enters C++.
-
-A `void` export has no Promise to reject. A native exception is logged rather than returned to JavaScript. Use a value-returning function when JavaScript needs confirmation.
-
-## Rename the JavaScript function
-
-```cpp
-// @SupernoteExport(name = "greet")
-std::string make_greeting(std::string name) {
-    return "Hello, " + name;
-}
-```
-
-```typescript
-const message = await NativeMath.greet('Ziv');
-```
-
-Export names must be unique and valid JavaScript property names.
-
-## C and C++ files
-
-Files ending in `.cc`, `.cpp`, or `.cxx` can contain exported functions.
-
-Files ending in `.c` compile as C23 and can contain helper code, but cannot contain `@SupernoteExport` functions. The generated exported boundary is C++.
-
-Use an `extern "C"` guard when C++ calls a C helper:
-
-```c
-#ifndef FAST_MATH_H
-#define FAST_MATH_H
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-double fast_add(double left, double right);
-
-#ifdef __cplusplus
-}
-#endif
-
-#endif
-```
-
-```cpp
-#include "fast_math.h"
-
-// @SupernoteExport
-double add(double left, double right) {
-    return fast_add(left, right);
-}
-```
-
-## Export restrictions
-
-An exported function must be an ordinary top-level definition with explicitly named parameters.
-
-The generated boundary does not support:
-
-- Overloaded functions.
-- Functions inside namespaces.
-- Function templates.
-- Pointer or reference parameters and returns.
-- Variadic or default arguments.
-- `static`, `inline`, `constexpr`, or `extern "C"` exported functions.
-- Export markers in `.c` files.
-
-`noexcept` is supported.
-
-These restrictions apply only to the exported boundary. Internal C and C++ can use classes, templates, namespaces, pointers, libraries, and other normal language features.
-
-## Performance and batching
-
-JNI does not remove the React Native bridge. A call crosses both the React Native and JNI boundaries.
-
-Use JNI when each call asks C or C++ to perform a meaningful operation:
-
-```text
-JavaScript sends one complete operation
-→ C or C++ performs the work
-→ JavaScript receives one result
-```
-
-Avoid a design that calls JNI for every point, byte, or tiny update.
-
-Benchmark the complete operation, including JavaScript conversion, React Native, JNI, and native work. Do not measure only the inner C++ function.
-
-## Long-running work
-
-A returned value appears as a Promise in JavaScript, but that does not automatically make the native implementation parallel or safe.
-
-You remain responsible for:
-
-- Choosing the correct Android or native thread.
-- Avoiding inappropriate thread blocking.
-- Making shared native state thread-safe.
-- Handling cancellation or lifetime where needed.
-
-A Promise describes how JavaScript receives the result. It is not a threading implementation.
-
-## Add existing C or C++ code
-
-Source files placed below `android/src/main/cpp/` are part of the preserved implementation tree.
-
-External dependencies, prebuilt libraries, and custom linker settings may require manual CMake or Gradle changes. Those build files are generator-owned and may be replaced by Update.
-
-The generator does not guarantee compatibility with:
-
-- Android API 27.
-- `arm64-v8a`.
-- The target firmware.
-- PluginHost's linker namespace.
-- Missing transitive shared libraries.
-
-Test the complete native dependency set on the target device.
-
-## Other native languages
-
-Rust, Zig, Go, and other languages that expose a C-compatible ABI can potentially be used behind a small C or C++ wrapper.
-
-The generator does not:
-
-- Install those toolchains.
-- Configure their Android target.
-- Build or package their runtime.
-- Write the wrapper.
-- Add their linker configuration automatically.
-
-From the generator's point of view, the exported function remains C++.
-
-JNI is normally safer than JSI when the operation can be asynchronous or also needs Android integration.
-
-## Validate after changing exports
-
-```bash
-supernote-module validate native-math-jni --build
-```
-
-For complete compiler, CMake, linker, and Gradle output:
-
-```bash
-supernote-module validate native-math-jni --build --verbose
-```
-
-The build scans the C++ sources, regenerates bindings, and compiles the native library.
-
-## Update and remove
-
-See [Managing Modules](Managing-Modules).
-
-```bash
-supernote-module update native-math-jni
-supernote-module remove native-math-jni
-```
-
-Update preserves the complete `android/src/main/cpp/` tree. Remove deletes it.
+For strict Android evidence, run the Gradle target directly rather than
+trusting a packaging shell script that may preserve old output after a failure.
+Then inspect generated `index.d.ts`, the plugin runtime native library, ABI,
+and packaged shared-library inventory.
+
+A successful local build is not device execution proof. First load,
+same-process reload, JSI install, JNI class loading, BigInt, Promise completion,
+and teardown behavior remain target-device concerns.
