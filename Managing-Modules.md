@@ -160,9 +160,9 @@ collecting the exact error.
 ## Version and release boundary
 
 V2 keeps the `supernote-module-generator` distribution and
-`supernote-module` command. Development builds use the `2.0.0` development or
-prerelease series. Stable `2.0.0` is reserved for the first release after all
-release gates pass.
+`supernote-module` command. Stable V2 begins with `2.0.0`; later development
+and prerelease builds use the corresponding PEP 440 development/prerelease
+series without changing either public identity.
 
 Initial V2 has no V1 converter, compatibility mode, migration analyzer, or
 source rewriting. Preserved V1 history exists for implementation provenance,

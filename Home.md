@@ -9,8 +9,9 @@ Kotlin/Java, or both. These are implementation families, not competing public
 backend choices. JSI is the only JavaScript frontend, and all features share one
 generated and compiled plugin runtime component.
 
-V2 development uses `2.0.0.devN`. Stable `2.0.0` is reserved until the release
-gates, including target-device validation, have passed.
+V2 is the current stable architecture, beginning with `2.0.0`. The initial
+release deliberately keeps advanced value/object features and
+caller-controlled cancellation out of scope.
 
 ## Start
 
@@ -46,7 +47,7 @@ The initial composable markers are:
 SupernotePluginExport       JavaScript-public and routable
 SupernotePluginInternal     routable but hidden from JavaScript
 SupernotePluginAsync        asynchronous Supernote semantics
-SupernoteConstructor  selects one constructor when selection is ambiguous
+SupernoteConstructor       selects one constructor when selection is ambiguous
 ```
 
 The generator keeps three layers separate:
