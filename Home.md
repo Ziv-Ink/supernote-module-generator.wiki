@@ -27,11 +27,11 @@ gates, including target-device validation, have passed.
 ordinary source
     -> ignored by the generator
 
-SupernoteInternal
+SupernotePluginInternal
     -> generated typed routing
     -> hidden from JavaScript
 
-SupernoteExport
+SupernotePluginExport
     -> generated routing
     -> JSI
     -> JavaScript and TypeScript
@@ -43,9 +43,9 @@ declaration is still ordinary code unless it has deliberate Supernote intent.
 The initial composable markers are:
 
 ```text
-SupernoteExport       JavaScript-public and routable
-SupernoteInternal     routable but hidden from JavaScript
-SupernoteAsync        asynchronous Supernote semantics
+SupernotePluginExport       JavaScript-public and routable
+SupernotePluginInternal     routable but hidden from JavaScript
+SupernotePluginAsync        asynchronous Supernote semantics
 SupernoteConstructor  selects one constructor when selection is ambiguous
 ```
 

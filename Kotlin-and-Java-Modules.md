@@ -22,10 +22,10 @@ local_modules/document/android/src/main/java/com/example/document/
 The generated annotations are available from:
 
 ```kotlin
-import supernote.generated.annotations.SupernoteAsync
+import supernote.generated.annotations.SupernotePluginAsync
 import supernote.generated.annotations.SupernoteConstructor
-import supernote.generated.annotations.SupernoteExport
-import supernote.generated.annotations.SupernoteInternal
+import supernote.generated.annotations.SupernotePluginExport
+import supernote.generated.annotations.SupernotePluginInternal
 ```
 
 Do not edit generated KSP manifests, adapters, JNI callers, JSI bindings, or
@@ -36,7 +36,7 @@ the plugin runtime. Change source declarations, then run the generator/build.
 A Kotlin top-level function can be exported directly:
 
 ```kotlin
-@SupernoteExport
+@SupernotePluginExport
 fun pageCount(): Int = 42
 ```
 
@@ -46,7 +46,7 @@ A static Java form is also valid:
 public final class DocumentApi {
   private DocumentApi() {}
 
-  @SupernoteExport
+  @SupernotePluginExport
   public static long identity(long value) {
     return value;
   }
@@ -63,7 +63,7 @@ document.identity(value: bigint): bigint;
 An internal function is available only to generated cross-language callers:
 
 ```kotlin
-@SupernoteInternal
+@SupernotePluginInternal
 fun rebuildPage(page: Int): Int = page + 1
 ```
 
@@ -88,15 +88,15 @@ until nullability is deliberately added.
 
 ## Blocking and suspend async routes
 
-`SupernoteAsync` defines the API. `suspend` describes an implementation form:
+`SupernotePluginAsync` defines the API. `suspend` describes an implementation form:
 
 ```kotlin
-@SupernoteExport
-@SupernoteAsync
+@SupernotePluginExport
+@SupernotePluginAsync
 fun blockingLoad(page: Int): ByteArray = readPageBlocking(page)
 
-@SupernoteExport
-@SupernoteAsync
+@SupernotePluginExport
+@SupernotePluginAsync
 suspend fun coroutineLoad(page: Int): ByteArray = readPage(page)
 ```
 
@@ -110,7 +110,7 @@ The ordinary blocking implementation runs on the plugin's shared bounded
 worker executor. The supported Kotlin `suspend` form uses the generated
 coroutine completion adapter without occupying a worker while suspended.
 
-A `suspend` declaration without `SupernoteAsync` is an error. A normal
+A `suspend` declaration without `SupernotePluginAsync` is an error. A normal
 non-suspend function does not become async unless it has explicit Supernote
 async intent.
 
@@ -119,13 +119,13 @@ async intent.
 Initial V2 supports a narrow JVM-backed HostObject model:
 
 ```kotlin
-@SupernoteExport
+@SupernotePluginExport
 class Document(private val handle: Long) {
-  @SupernoteExport
+  @SupernotePluginExport
   fun value(): Long = handle
 
-  @SupernoteExport
-  @SupernoteAsync
+  @SupernotePluginExport
+  @SupernotePluginAsync
   suspend fun load(page: Int): ByteArray = readPage(handle, page)
 
   fun ordinaryHelper() = Unit
@@ -158,9 +158,9 @@ An internal class represents one lazily created service owner per feature
 session and owner declaration:
 
 ```kotlin
-@SupernoteInternal
+@SupernotePluginInternal
 class IndexService(private val context: Context) {
-  @SupernoteInternal
+  @SupernotePluginInternal
   fun rebuild(page: Int): Int = page + 1
 }
 ```

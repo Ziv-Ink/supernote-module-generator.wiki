@@ -81,7 +81,7 @@ C++ uses exact own-line comments:
 ```cpp
 #include <cstdint>
 
-// @SupernoteExport
+// @SupernotePluginExport
 std::int32_t pageCount() {
   return 42;
 }
@@ -90,9 +90,9 @@ std::int32_t pageCount() {
 Kotlin/Java uses generated annotations:
 
 ```kotlin
-import supernote.generated.annotations.SupernoteExport
+import supernote.generated.annotations.SupernotePluginExport
 
-@SupernoteExport
+@SupernotePluginExport
 fun pageCount(): Int = 42
 ```
 

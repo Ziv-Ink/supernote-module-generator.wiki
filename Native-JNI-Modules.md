@@ -46,7 +46,7 @@ int32_t checksum_adjust(int32_t value) {
 
 extern "C" std::int32_t checksum_adjust(std::int32_t value);
 
-// @SupernoteExport
+// @SupernotePluginExport
 std::int32_t adjustedChecksum(std::int32_t value) {
   return checksum_adjust(value);
 }
@@ -61,14 +61,14 @@ evidence that a `.c` file is C++.
 C++ markers are exact own-line comments:
 
 ```cpp
-// @SupernoteExport
+// @SupernotePluginExport
 double pageCount();
 
-// @SupernoteInternal
+// @SupernotePluginInternal
 std::int32_t rebuildPage(std::int32_t page);
 
-// @SupernoteExport
-// @SupernoteAsync
+// @SupernotePluginExport
+// @SupernotePluginAsync
 std::vector<std::byte> loadPage(std::int32_t page);
 ```
 
@@ -144,7 +144,7 @@ source identity.
 
 ## Internal cross-language routes
 
-`SupernoteInternal` creates typed generated reachability without a JavaScript
+`SupernotePluginInternal` creates typed generated reachability without a JavaScript
 export. For example, generated C++ may call an internal Kotlin function through
 JNI, or a JVM adapter may call internal native functionality, without adding a
 property to the feature's TypeScript API.

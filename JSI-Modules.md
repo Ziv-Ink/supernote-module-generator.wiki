@@ -10,22 +10,22 @@ The initial markers are composable and source-named:
 
 | Marker | Meaning |
 | --- | --- |
-| `SupernoteExport` | Generated/routable and JavaScript-public |
-| `SupernoteInternal` | Generated/routable but hidden from JavaScript |
-| `SupernoteAsync` | Explicit asynchronous Supernote semantics |
+| `SupernotePluginExport` | Generated/routable and JavaScript-public |
+| `SupernotePluginInternal` | Generated/routable but hidden from JavaScript |
+| `SupernotePluginAsync` | Explicit asynchronous Supernote semantics |
 | `SupernoteConstructor` | Select one constructor when automatic selection is ambiguous |
 
 C++ uses an exact own-line comment:
 
 ```cpp
-// @SupernoteExport
+// @SupernotePluginExport
 std::int32_t pageCount();
 ```
 
 Kotlin and Java use generated annotations:
 
 ```kotlin
-@SupernoteExport
+@SupernotePluginExport
 fun pageCount(): Int = 42
 ```
 
@@ -103,16 +103,16 @@ Native objects follow the object model below rather than the scalar type table.
 
 ## JavaScript-public objects
 
-Marking a class with `SupernoteExport` exposes the object type. It does not
+Marking a class with `SupernotePluginExport` exposes the object type. It does not
 expose all public members:
 
 ```cpp
-// @SupernoteExport
+// @SupernotePluginExport
 class Document {
  public:
   explicit Document(std::string path);
 
-  // @SupernoteExport
+  // @SupernotePluginExport
   std::int32_t pageCount() const;
 
   void rebuildCache();  // ordinary C++, ignored
@@ -131,8 +131,8 @@ If more than one constructor is eligible, the generator does not guess. Mark
 the selected constructor with `SupernoteConstructor`. A public object with no
 eligible constructor is an error in initial V2.
 
-Every regular method requires its own `SupernoteExport` or
-`SupernoteInternal`. Properties, object parameters/results, returned-only
+Every regular method requires its own `SupernotePluginExport` or
+`SupernotePluginInternal`. Properties, object parameters/results, returned-only
 objects, inheritance, custom factories, and other advanced object forms are
 deferred.
 
@@ -150,19 +150,19 @@ implementation's responsibility.
 Async is never inferred from a language feature:
 
 ```text
-SupernoteExport
+SupernotePluginExport
     -> synchronous API returning T
 
-SupernoteExport + SupernoteAsync
+SupernotePluginExport + SupernotePluginAsync
     -> asynchronous API returning Promise<T>
 ```
 
-A normal blocking function with `SupernoteAsync` runs through the shared
+A normal blocking function with `SupernotePluginAsync` runs through the shared
 bounded worker executor. A supported Kotlin `suspend` implementation uses its
 coroutine adapter. Both routes have the same Promise, error, cancellation,
 teardown, and runtime-session behavior.
 
-Kotlin `suspend` without `SupernoteAsync` is an error. An unknown future-like
+Kotlin `suspend` without `SupernotePluginAsync` is an error. An unknown future-like
 form is not guessed. Initial V2 does not expose `AbortSignal` or a custom
 operation object; it still uses one internal cooperative-cancellation mechanism
 for feature/runtime teardown and supported adapters.
