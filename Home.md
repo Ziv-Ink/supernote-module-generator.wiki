@@ -1,101 +1,222 @@
-# Supernote Module Generator V2
+# Supernote Module Generator
 
-Supernote Module Generator adds typed C/C++ and Kotlin/Java capabilities to an
-existing Supernote plugin. It generates the JSI, JNI, KSP, TypeScript, build,
-and lifecycle code needed to connect those implementations to JavaScript.
+Supernote Module Generator adds C, C++, Kotlin, and Java code to an **existing
+Supernote plugin**.
 
-V2 uses one language-neutral logical feature. A feature may contain C/C++,
-Kotlin/Java, or both. These are implementation families, not competing public
-backend choices. JSI is the only JavaScript frontend, and all features share one
-generated and compiled plugin runtime component.
+If JavaScript or TypeScript already does everything your plugin needs, you can
+stick with it. Native and JVM code add another build toolchain and more ways for
+things to go wrong. There should be a reason to use them.
 
-V2 is the current stable architecture, beginning with `2.0.0`. The initial
-release deliberately keeps advanced value/object features and
-caller-controlled cancellation out of scope.
+The generator becomes useful when a module needs to call an Android API, use
+an existing Kotlin/Java or C/C++ library, keep a native object alive between
+JavaScript calls, or move work out of JavaScript for performance.
 
-## Start
+Doing that by hand means dealing with JSI, JNI, Kotlin Symbol Processing,
+CMake, Gradle, React Native registration, TypeScript declarations, threading,
+and object lifetime rules before you reach the code that matters. The generator
+handles that connection so you can work on the module itself.
 
-1. [Install and add a feature](Getting-Started).
-2. Learn the [CLI and automation contract](Using-the-CLI).
-3. Read [source intent, types, objects, and JSI behavior](JSI-Modules).
-4. For JVM source, read [Kotlin and Java](Kotlin-and-Java-Modules).
-5. For native/JVM routing, read [generated native and JNI routes](Native-JNI-Modules).
-6. Use [Managing Features](Managing-Modules) and [Troubleshooting](Troubleshooting).
+This Wiki assumes that your Supernote plugin already builds and runs. Creating,
+packaging, installing, and debugging the plugin itself are covered by the
+[official Supernote plugin documentation](https://docs.supernote.com/).
 
-## The practical model
+## One module, two implementation environments
+
+V2 has one kind of generated module. The CLI calls each independently managed
+package a **feature**, but it is not a Native feature, a JVM feature, or a JSI
+feature.
+
+Each module can contain two independent implementation environments:
 
 ```text
-ordinary source
-    -> ignored by the generator
+one module
+├── Native environment    C and C++
+├── JVM environment       Kotlin and Java
+└── one generated JavaScript/TypeScript API
+```
+
+Both environments reach that API through the same generated frontend:
+
+```text
+JavaScript / TypeScript
+          ↓
+    generated JSI API
+       ↙         ↘
+    C/C++      generated JNI → Kotlin/Java
+```
+
+Use either environment or both. A JVM-only module needs no handwritten C or
+C++. A native-only module needs no handwritten Kotlin or Java. The generator's
+C++ JSI runtime is shared infrastructure, not a C++ file you must write before
+Kotlin can be useful.
+
+You do not choose between Native, JNI, and JSI module types. You only choose
+which starter files would be useful today:
+
+| What you are building | Good place to start |
+| --- | --- |
+| Android API or Kotlin/Java library integration | Kotlin/Java starter |
+| C or C++ library integration | C/C++ starter |
+| Performance-sensitive C++ code | C/C++ starter |
+| Native processing that also needs Android services | Both starters |
+| Not sure yet | Start with the language you need now; add the other later |
+
+The starter choice only creates example files. It does not permanently turn the
+module into a C++ module or a Kotlin module.
+
+For example, this is still one module:
+
+```text
+document/
+├── C++ code that parses a file
+├── C helper code from an existing library
+├── Kotlin code that calls Android APIs
+└── one generated JavaScript/TypeScript API
+```
+
+The generator works out which environments, build tools, and call routes are
+needed from the source you actually write.
+
+## Choose by use case
+
+### Use Kotlin or Java for Android work
+
+Kotlin or Java is usually the natural choice when the module needs Android
+APIs, `Context`, an existing JVM library, or Kotlin coroutines.
+
+```kotlin
+@SupernotePluginExport
+fun pageCount(): Int = 42
+```
+
+Read [Kotlin and Java](Kotlin-and-Java-Modules).
+
+### Use C or C++ for native work
+
+C++ is usually the natural choice for an existing native library, low-level
+file processing, or short operations that JavaScript needs to call directly.
+
+```cpp
+// @SupernotePluginExport
+std::int32_t pageCount() {
+  return 42;
+}
+```
+
+C23 source is fully supported as normal implementation code. The marked
+JavaScript boundary currently lives in C++23, so a C library is normally called
+through a small C++ wrapper.
+
+Read [C and C++](JSI-Modules).
+
+### Use both environments in one module
+
+The two environments do not have to call each other. One exported function can
+live in C++ while another exported function lives in Kotlin, and JavaScript sees
+both through the same module API.
+
+When native code needs JVM code, V2 can also generate a typed C++ to
+Kotlin/Java internal route without exposing the JVM helper to JavaScript. The
+reverse direction is not generated in the current release. Handwritten JNI is
+technically possible, but it remains an advanced unmanaged escape hatch with
+important PluginHost reload limitations.
+
+Read [Using Both Environments](Native-JNI-Modules).
+
+### Keep frequent calls practical
+
+Small scalar calls are cheap enough for normal UI events. If you already have
+a group of values, send one batch.
+
+This matters most when C++ calls Kotlin or Java: do the loop on the JVM side
+instead of crossing generated JNI once per item. Large strings and byte arrays
+are dominated by copying, so keep data on the side that owns it and return only
+what the caller needs.
+
+Do not turn one number or one point into a `Uint8Array` merely to avoid a normal
+function call. Packing becomes useful when the data is already a real batch.
+
+Read [Performance and Benchmarks](Performance-and-Benchmarks) for the measured
+results, decision guide, and limitations. The generated native-to-JVM call flow
+is shown in [Using Both Environments](Native-JNI-Modules#bridge-cost-and-batching).
+
+## You choose what JavaScript can see
+
+Normal source code is ignored by the generator, even when it is `public` in C++,
+Kotlin, or Java.
+
+Only declarations with deliberate Supernote markers become generated APIs:
+
+```text
+SupernotePluginExport
+    JavaScript can call it
 
 SupernotePluginInternal
-    -> generated typed routing
-    -> hidden from JavaScript
+    generated internal routing can reach it, but JavaScript cannot
 
-SupernotePluginExport
-    -> generated routing
-    -> JSI
-    -> JavaScript and TypeScript
+SupernotePluginAsync
+    the call returns a Promise
 ```
 
-Language visibility does not create an API. A public C++, Kotlin, or Java
-declaration is still ordinary code unless it has deliberate Supernote intent.
+That means changing a helper from `private` to `public` for ordinary language
+reasons does not silently change your JavaScript API.
 
-The initial composable markers are:
+A normal export is synchronous:
 
-```text
-SupernotePluginExport       JavaScript-public and routable
-SupernotePluginInternal     routable but hidden from JavaScript
-SupernotePluginAsync        asynchronous Supernote semantics
-SupernoteConstructor       selects one constructor when selection is ambiguous
+```ts
+const count = document.pageCount();
 ```
 
-The generator keeps three layers separate:
+Add explicit async intent when the JavaScript API should return a Promise:
 
-```text
-language-specific source facts
-    -> common Supernote API meaning
-    -> direct C++ / JNI/JVM / worker / coroutine lowering
+```ts
+const bytes = await document.loadPage(3);
 ```
 
-That lets a Kotlin function and a C++ function produce the same public API
-without pretending their compiler and call details are the same.
+You can also export persistent C++ or JVM-backed objects. Each JavaScript object
+owns one distinct implementation instance, and only the methods you mark are
+visible.
 
-## Initial values
+## What the generator handles
 
-| Semantic value | JavaScript/TypeScript |
-| --- | --- |
-| `void` | `void` |
-| `bool` | `boolean` |
-| `int32` | `number` |
-| `int64` | `bigint` |
-| `float32`, `float64` | `number` |
-| `string` | `string` |
-| `bytes` | `Uint8Array` |
+For the APIs you deliberately mark, the generator creates the required:
 
-Strings use UTF-8 at native/JNI boundaries. Bytes are copied snapshots; only
-the visible portion of a `Uint8Array` view is passed. Nullable values,
-collections, maps, structs, unsigned integers, and zero-copy buffers are not in
-the initial foundation.
+- JavaScript and TypeScript entry points;
+- JSI functions and native-object wrappers;
+- JNI and Kotlin/Java adapters;
+- CMake, Gradle, KSP, and React Native integration;
+- argument and result conversion;
+- Promise scheduling and error delivery;
+- runtime, feature, and native-object lifetime machinery; and
+- one shared compiled runtime component for the whole plugin.
 
-## Runtime boundary
+The generator does **not**:
 
-Generated code is designed around one plugin runtime, unique runtime and
-feature sessions, JS-thread scheduling, cooperative cancellation, and managed
-non-JS cleanup. Background work never stores and later uses a
-`jsi::Runtime*`.
+- create the surrounding Supernote plugin;
+- decide whether native code is actually faster for your workload;
+- make an Android API or third-party library compatible with the target device;
+- make your own object state thread-safe;
+- expose unmarked code automatically; or
+- prove that a local Android build will run in a particular PluginHost and
+  firmware environment.
 
-A successful local Android build proves generation and compilation for that
-environment. It does not prove that a particular Supernote firmware,
-PluginHost, linker namespace, or SELinux policy will load and run the code.
-Target-device behavior must be tested on the intended device.
+## Where to start
 
-## What V2 does not provide
+- **Adding your first module:** [Getting Started](Getting-Started)
+- **Using the native environment:** [C and C++](JSI-Modules)
+- **Using the JVM environment:** [Kotlin and Java](Kotlin-and-Java-Modules)
+- **Using both environments:** [C/C++ and Kotlin/Java Together](Native-JNI-Modules)
+- **Handling failures:** [Error Handling](Error-Handling)
+- **Choosing boundaries from measured results:**
+  [Performance and Benchmarks](Performance-and-Benchmarks)
+- **Understanding commands and prompts:** [Using the CLI](Using-the-CLI)
+- **Updating, validating, or removing a module:** [Managing Modules](Managing-Modules)
+- **Recovering from a problem:** [Troubleshooting](Troubleshooting)
 
-Initial V2 does not provide V1 conversion, migration analysis, compatibility
-mode, or source rewriting. V1 remains implementation history and reusable
-machinery, not a supported parallel product.
+For the exact options supported by your installed version, use:
 
-The generator also does not create the surrounding Supernote plugin. Plugin
-creation, installation, and device debugging belong to the official Supernote
-plugin documentation.
+```bash
+supernote-module --version
+supernote-module --help
+supernote-module help add
+```

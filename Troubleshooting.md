@@ -1,32 +1,52 @@
 # Troubleshooting
 
-Start with the command's complete diagnostic and recovery text:
+Most generator problems fall into one of three groups:
+
+1. the command is running in the wrong Python environment or directory;
+2. generated files no longer match the marked source;
+3. the plugin builds locally but behaves differently inside PluginHost.
+
+Start with the first two before debugging JNI or JSI.
+
+## Try this first
+
+From the plugin root, run:
 
 ```bash
+supernote-module --version
 supernote-module doctor --verbose
 supernote-module validate --all --verbose
 ```
 
-For automation, use `--json` and the documented exit code instead of parsing
-human output.
+If you recently changed a marker, type, constructor, or source file, regenerate
+the feature too:
 
-## The command is not found
+```bash
+supernote-module update document --yes
+supernote-module validate document --build --verbose
+```
 
-Confirm the distribution is installed into the Python environment used by the
-current shell:
+Replace `document` with the feature's package name.
+
+For scripts and CI, add `--json` and use the command's exit code. Do not parse
+the wording of human-readable output.
+
+## `supernote-module` is not found
+
+Check which Python environment contains the package:
 
 ```bash
 python3 -m pip show supernote-module-generator
 python3 -m pip install --upgrade supernote-module-generator
 ```
 
-If installation succeeds but the command is absent, the environment's scripts
-directory is not on `PATH`. Activating a virtual environment is usually the
-simplest fix.
+If `pip` finds the distribution but the command is still missing, its scripts
+directory is not on `PATH`. Activating the virtual environment that installed
+it is usually the simplest fix.
 
-## The directory is not a Supernote plugin
+## The generator says this is not a plugin root
 
-Run the command from the plugin root. The current directory must contain:
+Run the command from the directory that contains all three of these:
 
 ```text
 PluginConfig.json
@@ -34,15 +54,13 @@ package.json
 android/
 ```
 
-The generator does not search parent directories.
+The generator intentionally does not search parent directories. This keeps an
+`add`, `update`, or `remove` command from changing the wrong plugin.
 
 ## Doctor cannot find Android tools
 
-Doctor checks the complete V2 toolchain: Node/package manager, Java, Android
-SDK and Gradle, Kotlin/KSP, C23/C++23, NDK, CMake, and JSI inputs.
-
 If Android Studio builds but Doctor cannot find the SDK, export the SDK path in
-the same terminal. Common examples are:
+the same terminal:
 
 ```bash
 # Linux
@@ -52,104 +70,230 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 ```
 
-Do not copy `android/local.properties` from another operating system; write a
-path valid on the current machine. Do not silently upgrade the NDK, Kotlin,
-React Native, or SDK compatibility targets merely to suppress a diagnostic.
+Doctor also checks Java, Gradle, Kotlin/KSP, C23/C++23, the NDK, CMake, Node,
+the package manager, and JSI inputs. Read the first failed check instead of
+changing several tool versions at once.
 
-Doctor intentionally does not use ADB and cannot certify PluginHost behavior.
+After moving a project from macOS to Linux, rebuild local dependencies and
+generated build output. Gradle, CMake, NDK, Android, and JavaScript caches often
+contain absolute paths from the old machine. Do not copy
+`android/local.properties` unless its SDK path is valid on the new machine.
 
-## Add needs more information
+Doctor does not use ADB and cannot prove that a plugin will load on the tablet.
 
-In non-interactive mode, `PACKAGE` is required. Without `--yes`, every
-output-affecting decision is required, including a starter:
+## `add` asks for missing choices
+
+In non-interactive mode, the feature package is required. Without `--yes`, the
+command also needs every choice that would affect generated output.
+
+This is a complete minimal command:
 
 ```bash
 supernote-module add document --starter cpp --yes
 ```
 
-Choose `cpp`, `kotlin`, or repeat `--starter` for both. These are initial
-scaffolds, not permanent backends.
+Use `--starter kotlin` for a Kotlin example, or repeat `--starter` to create
+both. Starter choices only scaffold files; they do not turn the feature into a
+permanent C++ or JVM backend.
 
-If both `package-lock.json` and `yarn.lock` exist, resolve the project state or
-pass `--package-manager npm|yarn` explicitly.
-
-## A public declaration is missing from TypeScript
-
-Language visibility is not Supernote intent. A public C++, Kotlin, or Java
-function is ignored unless it is deliberately marked `SupernotePluginExport`.
-
-After changing marked source:
+If both `package-lock.json` and `yarn.lock` exist, clean up the plugin's package
+manager state or choose explicitly:
 
 ```bash
-supernote-module update document --yes
+supernote-module add document \
+  --starter kotlin \
+  --package-manager npm \
+  --yes
+```
+
+## A feature call says `is not installed in the Supernote V2 runtime`
+
+Importing a generated package at the top of a JavaScript or TypeScript file is
+supported. The package resolves the active feature when code reads or calls its
+API.
+
+This error now means one of two things:
+
+- code accessed a generated function or class as a module-level value before
+  PluginHost installed the native runtime; or
+- native integration failed and the runtime was never installed.
+
+Keep the import at the top of the file, but make the actual call from the
+plugin's normal component, effect, or event flow. Do not replace a normal import
+with an arbitrary delayed `require()`.
+
+If an ordinary component or event call still fails, run:
+
+```bash
 supernote-module validate document --build --verbose
 ```
 
-Then inspect the regenerated feature `index.d.ts`. Update preserves the last
-known declaration file until common Gradle codegen has enough source/compiler
-information to replace it.
+Then collect the feature name and nearby `SupernoteV2Runtime`, `ReactNativeJS`,
+and native-loading lines from `adb logcat`.
 
-An internal declaration is expected to be absent from TypeScript.
+## JavaScript cannot find the feature package
 
-## Marker diagnostics
+Validate the feature first:
 
-Initial C++ markers are exact own-line comments:
+```bash
+supernote-module validate document --verbose
+```
+
+Validation checks that the feature is linked from the plugin's `package.json`
+and installed in `node_modules`. If installation was skipped or dependencies
+were removed, run the plugin's normal package-manager install and validate
+again.
+
+Import the generated npm package name, not the source directory or Android
+namespace. You can find that name in:
+
+```text
+local_modules/document/package.json
+```
+
+## A function is missing from `index.d.ts`
+
+Public C++, Kotlin, or Java visibility does not export anything by itself. The
+declaration needs deliberate Supernote intent:
 
 ```cpp
 // @SupernotePluginExport
-// @SupernotePluginInternal
-// @SupernotePluginAsync
-// @SupernoteConstructor
+double pageCount();
 ```
 
-The generator rejects arguments, aliases, unknown names, duplicate/conflicting
-markers, async without export/internal reachability, constructor markers on
-free functions, and direct marked `.c` declarations.
+```kotlin
+@SupernotePluginExport
+fun pageCount(): Double
+```
 
-Kotlin/Java annotations are generated by the plugin runtime component. Import
-them from `supernote.generated.annotations`. Kotlin `suspend` requires explicit
-`SupernotePluginAsync`; it does not infer the API contract.
+Then regenerate:
 
-`SupernoteExportObject` and V1 automatic public-member exposure are not V2
-syntax or compatibility behavior.
+```bash
+supernote-module update document --yes
+```
 
-## Type diagnostics
+`SupernotePluginInternal` is deliberately absent from TypeScript. It creates a
+generated cross-language route, not a JavaScript API.
 
-Initial values are only `void`, `bool`, `int32`, `int64`, `float32`, `float64`,
-`string`, and `bytes`. Similar aliases and containers are not automatically
-accepted.
+If two declarations in different languages use the same exported name, V2
+reports a collision instead of choosing one.
 
-Common boundary mistakes:
+## A marker or annotation is rejected
 
-- pass JavaScript `bigint` for `int64`, never `number`;
-- pass exactly `Uint8Array` for bytes, not `ArrayBuffer` or another typed array;
-- do not pass `null`; nullability is deferred;
-- keep numbers integral and in range for `int32`;
-- use supported constructor/method values for initial objects.
+The V2 names are:
 
-Wrong JavaScript count/type throws `TypeError`. Integer/range misuse throws
-`RangeError`. An accepted async operation reports later failure by rejecting
-its Promise with `SupernoteError`.
+```text
+SupernotePluginExport
+SupernotePluginInternal
+SupernotePluginAsync
+SupernoteConstructor
+```
 
-## Object diagnostics
+C++ uses exact own-line comments, for example:
 
-A marked public class exposes the object type, not all public members. Mark each
-generated method explicitly. Exactly one eligible public constructor becomes
-the `create` path; multiple eligible constructors require one
-`SupernoteConstructor` selection.
+```cpp
+// @SupernotePluginExport
+// @SupernotePluginAsync
+std::vector<std::byte> loadPage(std::int32_t page);
+```
 
-Initial V2 does not support object parameters/results, returned-only objects,
-properties, inheritance, or custom factories. A missing eligible constructor
-is an error rather than an inferred returned-only object.
+Kotlin and Java import generated annotations from
+`supernote.generated.annotations`.
 
-The runtime retains an accepted async method receiver, but it does not add a
-mutex. If calls can overlap, make user object state thread-safe or serialize it
-inside the implementation.
+Common errors include:
 
-## Async work fails or never reaches JavaScript
+- using an old or made-up name such as `SupernoteExportObject` or
+  `SupernoteService`;
+- adding arguments or aliases to a C++ marker;
+- combining export and internal intent on the same declaration;
+- using async without export or internal intent;
+- putting `SupernoteConstructor` on a free function;
+- putting a Supernote marker directly on a `.c` declaration;
+- expecting Kotlin `suspend` to imply `SupernotePluginAsync`.
 
-Before acceptance, contract errors throw synchronously. After acceptance,
-expected operation failures reject the Promise with one of:
+The generator reports these as source errors. It does not silently ignore or
+reinterpret recognized invalid intent.
+
+## A parameter or result type is rejected
+
+The initial generated boundary supports only:
+
+```text
+void
+bool
+int32
+int64
+float32
+float64
+string
+bytes
+```
+
+Use richer types inside ordinary implementation code, then convert them at the
+marked boundary.
+
+Frequent JavaScript-side mistakes are:
+
+- passing `number` where `int64` requires `bigint`;
+- passing `ArrayBuffer` or another typed array where bytes require
+  `Uint8Array`;
+- passing `null` even though nullable marked values are not supported;
+- passing a fractional or out-of-range number to an integer parameter.
+
+Wrong argument count or JavaScript type throws `TypeError`. Invalid numeric
+shape or range throws `RangeError`.
+
+## A class does not expose the methods you expected
+
+Marking a class exposes the object type. It does not expose every public
+method:
+
+```cpp
+// @SupernotePluginExport
+class Document {
+public:
+  Document(std::string path);
+
+  // @SupernotePluginExport
+  std::int32_t pageCount() const;
+
+  void clearCache();  // ordinary C++; ignored
+};
+```
+
+Exactly one eligible public constructor becomes the normal `create` path. If
+several constructors are eligible, mark exactly one with
+`SupernoteConstructor`. Constructors cannot be async.
+
+Object parameters/results, returned-only objects, properties, inheritance, and
+custom factories are not supported yet.
+
+The runtime keeps an accepted async method's receiver alive, but it does not
+lock the object's state. If calls can overlap, make the implementation
+thread-safe or serialize access yourself.
+
+## A synchronous call freezes the plugin UI
+
+A synchronous export runs on the JavaScript thread. It is fine for quick
+lookups or small calculations, but a file read, database call, long loop, or
+blocking JVM call can freeze the UI.
+
+If the work can block, make the API deliberately async:
+
+```cpp
+// @SupernotePluginExport
+// @SupernotePluginAsync
+std::vector<std::byte> loadPage(std::int32_t page);
+```
+
+A normal blocking implementation then runs on the shared bounded worker
+executor. A supported Kotlin `suspend` implementation uses its coroutine
+adapter.
+
+## An async Promise rejects
+
+Once arguments pass validation and an async operation is accepted, failures
+use one `SupernoteError` shape. Check its stable `code`:
 
 ```text
 RESOURCE_EXHAUSTED
@@ -159,78 +303,111 @@ IMPLEMENTATION_ERROR
 INTERNAL
 ```
 
-`IMPLEMENTATION_ERROR` is an unexpected implementation failure;
-`INTERNAL` is generated/runtime machinery failure. Backend exception class
-names are not a stable API.
+- `RESOURCE_EXHAUSTED` means the bounded work queue could not accept more work.
+- `CANCELLED` means cooperative cancellation won the operation.
+- `FEATURE_CLOSED` means the feature closed while the runtime was still healthy.
+- `IMPLEMENTATION_ERROR` means user C++, Kotlin, or Java code failed
+  unexpectedly.
+- `INTERNAL` means generated/runtime machinery failed or found a broken
+  invariant.
 
-Initial V2 exposes no `AbortSignal` or custom cancellable operation. Internal
-cancellation remains cooperative: queued work can be removed, cooperative work
-can exit early, and non-interruptible code may finish with its result discarded.
+There is no public `AbortSignal` or custom cancellable operation object yet.
+Internal teardown cancellation is cooperative. A native or JVM call that
+cannot stop may finish physically, but its late result is discarded.
 
-During runtime teardown, dropping a completion is correct. The JavaScript realm
-is disappearing, so generated code must not reject or touch JSI.
+During runtime shutdown, a completion may be dropped instead of rejecting. The
+JavaScript realm that owned the Promise is already disappearing, so touching
+JSI would be unsafe.
 
-## Gradle passes but packaging is stale
+See [Error Handling](Error-Handling) for complete `try/catch` examples,
+recommended responses for each stable code, and internal C++
+`supernote::Result<T>` handling.
 
-Do not treat a packaging script's exit code as the only build oracle. Run the
-strict Gradle target first:
+In 2.0.0, some Kotlin/JVM async failures can lose their original cause and use
+a misleading message such as `unknown C++ implementation failure`. Do not use
+that message to decide which backend failed. Keep the stable error code, retain
+the related PluginHost logcat, and report the missing JVM cause.
+
+## Gradle succeeds but the packaged plugin is stale
+
+Do not use a packaging script's exit code as the only build check. Run the
+strict Android target first:
 
 ```bash
 ./android/gradlew -p android :app:buildCustomApkDebug --no-daemon
 bash buildPlugin.sh
 ```
 
-Then verify output timestamps, `PluginConfig`, the nested `app.npk` hash, ABI,
-and exact packaged `.so` inventory. A stale pre-existing artifact can otherwise
-survive a swallowed Gradle or copy failure.
+Then check that the output is fresh and contains the expected `PluginConfig`,
+nested `app.npk`, ABI, and shared libraries. An old package can survive if a
+script logs a Gradle or copy failure and continues.
 
-On a machine copied from macOS to Linux, rebuild `node_modules`, Gradle caches,
-CMake/NDK output, and Android build directories. Absolute paths inside those
-caches are not portable.
+## It works after restarting PluginHost but not after reinstalling
 
-## First load works but same-process reload fails
+Treat first load and same-process reload as two separate tests. Android may
+reuse the native library while loading the plugin through a new child
+classloader. A route that worked only because `JNI_OnLoad` ran during the first
+load can fail on the second.
 
-This is a distinct classloader/JNI/runtime-generation problem. A fresh process
-working does not prove reload.
+The tested 2.0.0 build also showed a changed-artifact problem: after adding a
+new export and reinstalling in the same PluginHost process, the package and
+generated files contained the new function but JavaScript still received the
+old feature surface. Restarting PluginHost without clearing its data made the
+new export available.
 
-V2 must register/install through its repeatable per-runtime/classloader path.
-`JNI_OnLoad` may have run only for an earlier child classloader if the process
-reused the native library handle. Do not fix this by loading isolated copies of
-the library; that can fail against PluginHost's `libjsi.so` namespace.
+For beta testing, restart PluginHost after installing a build whose generated
+API changed. That makes the test usable, but it is not a production fix and
+does not prove same-process update support.
 
-Capture the target device, firmware, PluginHost process identity, first-load
-result, same-process reload result, and relevant logs. Label the behavior
-`REQUIRES HUMAN DEVICE VALIDATION` until it is reproduced on the intended
-device.
+Capture:
 
-## BigInt compiles but may not run
+- device model and firmware;
+- PluginHost process ID before and after the test;
+- whether the first load worked;
+- whether same-process reload worked;
+- the complete related `adb logcat` lines.
 
-Successful compilation proves that the selected JSI headers provide the
-required API. It does not prove runtime BigInt behavior on the minimum supported
-Supernote environment. Exercise JavaScript-to-native and native-to-JavaScript
-`int64` values, including boundaries, on the target device before stable V2.
+Do not use copied native libraries as a reload workaround; they can fail to
+resolve PluginHost's JSI library namespace. Also do not report a fresh-process
+success as proof that reload works.
 
-Internal C++/JNI/JVM `int64` routing remains a valid semantic type independently
-of that public-runtime gate.
+Device behavior is only confirmed after testing on the intended Supernote and
+PluginHost version.
+
+## An update replaced a generated edit
+
+That is expected. Edit files the feature owns, such as C/C++ and Kotlin/Java
+implementation source. Treat generated adapters, manifests, JSI/JNI bindings,
+runtime files, Gradle fragments, and TypeScript declarations as outputs.
+
+If generated output is wrong, change the marked source or generator. Do not
+maintain a private patch inside a generated file.
+
+See [Managing Modules](Managing-Modules) for the ownership rules.
 
 ## A transaction was interrupted
 
 Do not delete `.supernote-module-transaction.json` or its staging directory.
-Run the next command or Doctor and follow the reported recovery action. Exit
-code `3` means partial completion requires recovery.
+Run the next generator command or Doctor and follow the printed recovery step.
 
-Preserve the plugin and journal before manual intervention. Never reset or
-clean unrelated user work to repair generated state.
+Exit code `3` means the command made partial progress and recovery is required.
+Preserve the plugin and journal before attempting anything manually.
 
-## What evidence proves what
+## When reporting a problem
 
-| Evidence | What it proves |
+Include the command, complete output, generator version, host operating system,
+and the smallest marked declaration that reproduces it.
+
+Also say which level actually passed:
+
+| Result | What it proves |
 | --- | --- |
-| Python tests | Generator/model behavior on that host |
-| KSP/Gradle/CMake/NDK build | Source discovery, generation, and compilation |
-| Strict TypeScript compile | Generated public type surface |
-| Package/wheel checks | Python distribution integrity |
-| Target-device first load and reload | Actual PluginHost integration |
-| Device lifecycle/race tests | Runtime-session, teardown, and late-completion guarantees |
+| Generator tests | Source/model behavior on that computer |
+| Gradle, KSP, CMake, and NDK build | Discovery, generation, and compilation |
+| TypeScript check | Generated public type surface |
+| Package inspection | The expected files reached the package |
+| Target-device first load | Initial PluginHost integration |
+| Same-process reload and lifecycle tests | Runtime replacement and late-work behavior |
 
-Keep those claims separate when reporting a result.
+A local build does not prove device loading, and a device first load does not
+prove same-process reload.

@@ -1,126 +1,255 @@
-# Managing Features
+# Managing Modules
 
-A feature is the user-facing ownership unit. It is language-neutral and may
-contain both implementation families. The generated runtime/build component is
-plugin-wide and is refreshed as features are added, updated, or removed.
+This Wiki calls each local generated package a **module**. The CLI calls the
+same independently managed package a **feature**: it is the part you add,
+update, validate, and remove.
 
-## Know what you own
+A module has a native C/C++ environment, a Kotlin/Java JVM environment, or both.
+The plugin-wide runtime is shared, but each module remains independently
+manageable.
 
-User-owned implementation normally lives below:
+## Know which files are yours
+
+Your implementation normally lives below:
 
 ```text
 local_modules/<package>/android/src/main/cpp/
 local_modules/<package>/android/src/main/java/
 ```
 
-The generator owns the feature metadata, package entry points, TypeScript
-declarations, adapters, manifests, build wiring, and plugin runtime sources.
-The generated feature README identifies the ownership boundary for that
-version.
+These are user-owned source roots. Update preserves files you add there and
+starter files you intentionally change or delete.
 
-Do not place durable custom logic in generated JSI, JNI, KSP, Gradle, CMake, or
-TypeScript output. Put it in implementation source and express generated API
-intent with the supported markers.
+The generator owns the surrounding connection code, including:
 
-Before a large generator operation, keep the normal project safety net: commit
-your work, save a patch, or otherwise know which changes already belong to you.
+- `.supernote-module.json`;
+- package entry points;
+- `index.d.ts`;
+- generated JSI and JNI adapters;
+- KSP manifests and adapter output;
+- generated CMake and Gradle integration;
+- feature/package README files; and
+- `android/.supernote-module/v2-runtime/`.
 
-## List and validate features
+Do not put durable implementation logic in a generated adapter, declaration,
+manifest, build file, or runtime source. Put it in the C/C++ or Kotlin/Java
+source root and use a Supernote marker when the generator needs to know about
+it.
 
-Validate every managed feature:
+The generated README inside a feature records the ownership boundary for the
+generator version that created it.
+
+## Before Update or Remove
+
+Update and Remove are transactional, but normal source-control habits still
+matter.
+
+Before a large change:
 
 ```bash
-supernote-module validate --all
+git status --short
+git diff
 ```
 
-Run a structural check for one feature:
+Then commit, stash, save a patch, or otherwise make sure you can identify your
+existing work.
 
-```bash
-supernote-module validate document
-```
+You do not need to erase unrelated changes before using the generator. Do not
+run a broad Git clean or reset merely to make the plugin look tidy.
 
-Add a build when compiler/linker evidence is needed:
+## A safe Update workflow
 
-```bash
-supernote-module validate document --build --verbose
-```
-
-Structural validation does not run a full Android build. A successful Android
-build still does not prove PluginHost device behavior.
-
-## Update generated state
-
-After upgrading the generator or changing feature integration, run:
+After upgrading the generator or changing feature integration:
 
 ```bash
 supernote-module update document
 ```
 
-The update plan states which files are replaced, preserved, and changed in the
-parent plugin. Confirmation defaults to Yes. For automation:
+The interactive command shows what it will replace, preserve, and change in the
+parent plugin. Review that summary before accepting it.
+
+For automation:
 
 ```bash
 supernote-module update document --yes --plain
 ```
 
-Update preserves C/C++ and Kotlin/Java implementation roots. It does not
-convert source, infer a permanent backend, or expose unmarked declarations.
+After Update:
 
-Marked-source discovery and final TypeScript generation are part of the
-Android KSP/common-codegen path. After changing annotations or C++ markers, run
-the build/generation step and inspect the regenerated `index.d.ts`.
+```bash
+git status --short
+git diff
+supernote-module validate document --build --verbose
+```
 
-## Add another source family later
+Inspect `index.d.ts` whenever the public API changed.
 
-Starter selection is not feature metadata. A feature created with only a C++
-starter can later add Kotlin or Java source, and a Kotlin starter can later add
-C or C++ source. No conversion command is required.
+## What Update preserves
 
-Use the established implementation roots, add deliberate markers only to
-declarations that need generated reachability, then update/build. The manifest
-and source scan derive the required routes.
+Update preserves the C/C++ and Kotlin/Java implementation roots, including:
+
+- functions and classes you wrote;
+- ordinary unmarked helpers;
+- marked public or internal declarations;
+- extra `.c`, `.cpp`, `.h`, `.hpp`, `.kt`, and `.java` files;
+- starter files you modified; and
+- starter files you intentionally removed.
+
+It regenerates the files that connect that implementation to the shared plugin
+runtime.
+
+## What Update does not do
+
+Update is not a source converter or feature-renaming command.
+
+It does not:
+
+- translate C++ into Kotlin or Kotlin into C++;
+- infer a permanent backend;
+- expose unmarked public language members;
+- rename the npm package, JavaScript feature name, or Android namespace;
+- add V1 compatibility behavior; or
+- preserve manual edits made inside generator-owned output.
+
+When an identity really needs to change, create a new feature with the intended
+name, move the user-owned implementation deliberately, verify it, and then
+remove the old feature.
+
+## Add another environment later
+
+Starter selection controls only the first example files.
+
+A module created with:
+
+```bash
+supernote-module add document --starter cpp --yes
+```
+
+can later gain Kotlin or Java under its JVM source root. A module started in the
+JVM environment can later gain `.c` and `.cpp` files under its native source
+root.
+
+There is no conversion step and no metadata switch. Add the source, mark only
+the declarations that need generated routing, then run:
+
+```bash
+supernote-module update document --yes
+supernote-module validate document --build --verbose
+```
+
+See [Using Both Environments](Native-JNI-Modules) when native C++ needs to call
+Kotlin or Java through generated internal routing.
+
+## Dependency refresh
+
+Add writes a local `file:` dependency into the parent `package.json`. Update and
+Remove refresh npm or Yarn only when the package metadata or local link needs
+it.
+
+`--skip-install` skips the package-manager command. It does not undo the
+`package.json` change.
+
+If you skip installation, refresh dependencies yourself before expecting
+`node_modules/<feature>` to exist:
+
+```bash
+npm install
+```
+
+or:
+
+```bash
+yarn install
+```
+
+If both lockfiles exist, the CLI asks you to resolve the ambiguity or pass
+`--package-manager` explicitly.
+
+## Validate one feature
+
+For a quick structure and integration check:
+
+```bash
+supernote-module validate document
+```
+
+After changing marked declarations, use the build path:
+
+```bash
+supernote-module validate document --build --verbose
+```
+
+The build is where KSP sees Kotlin/Java source and the common generator rebuilds
+the final TypeScript and native routes.
+
+A passing local build proves generation and compilation in that environment. It
+does not prove that the target PluginHost can load the library or survive a
+same-process plugin reload.
+
+## Validate every feature
+
+```bash
+supernote-module validate --all
+```
+
+For machine-readable CI output:
+
+```bash
+supernote-module validate --all --json
+```
+
+`--all` reports all feature failures before returning failure instead of
+stopping after the first one.
 
 ## Remove one feature
 
-Interactive removal requires the exact package name:
+Interactive removal asks you to type the exact package name:
 
 ```bash
 supernote-module remove document
 ```
 
-For an unambiguous automated removal:
+For automation, make the target explicit:
 
 ```bash
 supernote-module remove document --yes --plain
 ```
 
-Removal updates the parent dependency and shared plugin runtime. Implementation
-source is retained transactionally until parent changes, dependency refresh,
-and postcondition checks succeed.
+Remove updates the parent dependency and rebuilds the shared runtime registry
+without the selected feature.
 
-## Remove all managed features
+The transaction keeps implementation source recoverable until the parent
+changes, dependency refresh, and final checks have succeeded.
 
-Interactive removal requires the exact phrase `REMOVE ALL`:
+## Remove every managed feature
+
+Interactive removal of everything requires typing:
+
+```text
+REMOVE ALL
+```
+
+Start it with:
 
 ```bash
 supernote-module remove --all
 ```
 
-Automation must state both scope and confirmation:
+For automation:
 
 ```bash
 supernote-module remove --all --yes --plain
 ```
 
-This removes managed features only. It does not create a V1 maintenance branch,
-perform migration, or rewrite unrelated plugin source.
+`--yes` is accepted only when the target is already unambiguous. It never turns
+a missing target into “all features.”
 
-## Build-output cleanup is separate
+## Build files are preserved by default
 
-Remove preserves build output by default. This is true even with `--yes`.
+Remove leaves build output alone, even when `--yes` is present.
 
-To remove the documented plugin build directories as part of the transaction,
-pass the separate opt-in:
+To remove the three documented plugin build directories as part of the same
+operation, opt in explicitly:
 
 ```bash
 supernote-module remove document --delete-build-files --yes
@@ -134,19 +263,22 @@ android/build/
 android/app/build/
 ```
 
-The option does not widen removal to caches elsewhere on the machine or to
-user-owned implementation outside the selected feature.
+It does not delete global Gradle caches, arbitrary CMake directories, Android
+SDK files, or user-owned source outside the selected feature.
 
 ## Interrupted operations and recovery
 
-Mutating operations stage changes and record a transaction journal before
-changing the plugin. On the next command, pending recovery runs before new work.
+Before a mutating operation changes the plugin, it stages data and records a
+transaction journal. If the process is interrupted, the next command attempts
+recovery before starting new work.
 
-If a command returns exit code `3`, read its recovery instructions. Do not
-delete the journal or staging directory blindly; they may be the only remaining
-copy of detached implementation source.
+Exit code `3` means recovery still needs attention.
 
-Use:
+Do not delete the journal or staging directory blindly. They may contain the
+only remaining copy of source that was temporarily detached during the
+transaction.
+
+Start with:
 
 ```bash
 supernote-module doctor --verbose
@@ -154,16 +286,24 @@ git status --short
 git diff
 ```
 
-If automatic recovery cannot finish, preserve the journal and staged data while
-collecting the exact error.
+Then follow the exact recovery instructions printed by the CLI. Preserve the
+plugin and transaction files before attempting a manual repair.
 
-## Version and release boundary
+## Custom build or generated-code changes
 
-V2 keeps the `supernote-module-generator` distribution and
-`supernote-module` command. Stable V2 begins with `2.0.0`; later development
-and prerelease builds use the corresponding PEP 440 development/prerelease
-series without changing either public identity.
+If a feature needs custom Gradle, CMake, JNI, JSI, or KSP behavior that the
+generator does not expose, do not quietly patch a generated file and assume
+Update will preserve it.
 
-Initial V2 has no V1 converter, compatibility mode, migration analyzer, or
-source rewriting. Preserved V1 history exists for implementation provenance,
-not as a supported input format.
+First ask whether the customization can live in user-owned source or an
+ordinary library dependency. If it truly requires a generator change, treat it
+as a generator capability and test it there.
+
+## V1 projects
+
+V2 does not include a V1 converter, migration analyzer, compatibility mode, or
+source-rewriting tool. V1 was an implementation baseline, not a supported input
+format.
+
+If an experimental V1 project needs V2, create V2 features and move the
+implementation source deliberately.

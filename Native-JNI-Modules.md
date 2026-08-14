@@ -1,200 +1,390 @@
-# Generated Native and JNI Routes
+# Using Both Environments
 
-Native and JNI are V2 implementation routes, not user-facing feature types.
-One language-neutral feature may combine C, C++, Kotlin, and Java. The common
-generator decides whether each semantic binding uses a direct C++ call,
-JNI/JVM adapter, worker task, coroutine adapter, or HostObject method.
+A module can use the native C/C++ environment, the Kotlin/Java JVM environment,
+or both. They remain useful independently even when they live in the same
+module.
+
+Most mixed modules do not need a direct cross-language call. C++ can export one
+function, Kotlin can export another, and JavaScript can call both through the
+same generated API.
+
+Use a generated internal route when native C++ really does need to call Kotlin
+or Java without exposing that helper to JavaScript.
+
+For example:
+
+- C++ reads or processes a Supernote file;
+- Kotlin asks Android for a `Context`, opens a platform API, or uses a JVM
+  library;
+- JavaScript gets one module API that hides the handoff between them.
+
+You do not create a Native module and a JVM module. Both environments belong to
+the same generated module package.
+
+## Start with both environments
+
+Create both starters at once:
+
+```bash
+supernote-module add document \
+  --starter cpp \
+  --starter kotlin \
+  --yes
+```
+
+Or add the second environment to an existing module later:
 
 ```text
-feature source
-    -> language source models
-    -> common Supernote semantics
-    -> typed route/lowering plan
-    -> one plugin runtime and JSI frontend
+local_modules/document/android/src/main/
+├── cpp/
+│   ├── document.cpp
+│   └── document.hpp
+└── java/<namespace-path>/
+    └── DocumentApi.kt
 ```
 
-## Native source
+The starter choice only creates example files. It does not lock the module to a
+backend or language.
 
-Put C and C++ source below a feature's native implementation root:
+## Export independently from either environment
 
-```text
-local_modules/document/android/src/main/cpp/
-├── document.hpp
-├── document.cpp
-└── checksum.c
-```
-
-Initial V2 compiles ordinary C as C23 and C++ as C++23. C remains fully
-supported for implementation and library code, but direct Supernote markers
-belong to the C++ frontend. A marked declaration in a `.c` file is rejected
-with a source-located diagnostic.
-
-C code can expose an ordinary C ABI to marked C++:
-
-```c
-// checksum.c, ordinary C23 implementation
-#include <stdint.h>
-
-int32_t checksum_adjust(int32_t value) {
-  return value + 7;
-}
-```
+A public function may be implemented in C++:
 
 ```cpp
-// document.cpp
 #include <cstdint>
 
-extern "C" std::int32_t checksum_adjust(std::int32_t value);
-
 // @SupernotePluginExport
-std::int32_t adjustedChecksum(std::int32_t value) {
-  return checksum_adjust(value);
+std::int32_t pageCount() {
+  return 42;
 }
 ```
 
-The `extern "C"` declaration is normal C/C++ interop. It is not Supernote
-export syntax. C23 also has `nullptr`; the generator must not treat its use as
-evidence that a `.c` file is C++.
+Another public function in the same module may be implemented in Kotlin:
 
-## Exact C++ markers
-
-C++ markers are exact own-line comments:
-
-```cpp
-// @SupernotePluginExport
-double pageCount();
-
-// @SupernotePluginInternal
-std::int32_t rebuildPage(std::int32_t page);
-
-// @SupernotePluginExport
-// @SupernotePluginAsync
-std::vector<std::byte> loadPage(std::int32_t page);
+```kotlin
+@SupernotePluginExport
+fun deviceModel(): String = android.os.Build.MODEL
 ```
 
-Aliases, arguments, unknown marker names, conflicting export/internal intent,
-async without export/internal reachability, and constructor markers on free
-functions are errors. Ordinary unmarked declarations are ignored.
+JavaScript uses both from the same module:
 
-Initial canonical marked-C++ values are:
+```ts
+import document from 'document';
 
-```text
-void
-bool
-int32_t / std::int32_t
-int64_t / std::int64_t
-float
-double
-std::string
-std::vector<std::byte>
+function onReadDocumentInfo() {
+  const count = document.pageCount();
+  const model = document.deviceModel();
+  // Use count and model here.
+}
 ```
 
-Do not assume similar-looking aliases, containers, pointers, references, or
-nullable forms are accepted.
+The generator checks the combined module API. If C++ and Kotlin both export
+`pageCount`, generation fails instead of silently picking one.
 
-## Direct C++ route
+## Call Kotlin or Java from C++ without exporting it to JavaScript
 
-A synchronous C++ export is called inline from its JSI HostFunction:
+Mark the JVM declaration as internal when generated C++ needs to reach it but
+JavaScript should not see it:
 
-```text
-JavaScript call
-    -> validate and convert arguments
-    -> direct C++ call on the JS thread
-    -> convert result
+```kotlin
+import supernote.generated.annotations.SupernotePluginInternal
+
+@SupernotePluginInternal
+fun internalJvmPage(page: Int): Int = page + 3
 ```
 
-Keep synchronous work short. A long synchronous implementation blocks the JS
-thread by definition.
-
-An explicitly async ordinary C++ function uses the shared bounded executor:
-
-```text
-JS call
-    -> validate/copy arguments
-    -> create Promise operation
-    -> shared worker executor
-    -> C++ implementation
-    -> JS-thread completion
-```
-
-Initial V2 does not infer native async behavior from `std::future` or an
-unknown callback type. Only deliberately supported adapters may change the
-lowering route.
-
-## JNI/JVM route
-
-A Kotlin/Java implementation is still presented to JavaScript through JSI:
-
-```text
-JavaScript
-    -> generated JSI binding
-    -> generated native JVM adapter
-    -> JNI
-    -> stable KSP-generated JVM entry point
-```
-
-KSP owns JVM descriptors, owner facts, source locations, nullability,
-constructor requirements, and `suspend` information. The common generator owns
-the semantic API, cross-language duplicate checks, final TypeScript names, and
-route choice.
-
-The JVM manifest and route plan keep JavaScript naming separate from stable JVM
-declaration identity. Renaming a public API does not redefine compiler-level
-source identity.
-
-## Internal cross-language routes
-
-`SupernotePluginInternal` creates typed generated reachability without a JavaScript
-export. For example, generated C++ may call an internal Kotlin function through
-JNI, or a JVM adapter may call internal native functionality, without adding a
-property to the feature's TypeScript API.
-
-Internal services are lazy per-feature-session owners. JavaScript-public JVM
-objects are different: every JS object owns one distinct JVM implementation
-instance.
-
-## One compiled plugin runtime
-
-V2 generates one actual runtime/build component per plugin. It contains shared
-process/JVM/worker services, runtime and feature sessions, generated bindings,
-and all routes required by the plugin's features.
-
-It is not enough to copy the same runtime source into several feature
-libraries: that would create multiple executors and process-like singletons.
-Logical feature ownership remains independent, while the compiled runtime unit
-is plugin-wide.
-
-Initial V2 does not publish a separately versioned runtime AAR/Maven/native
-binary and does not require PluginHost to provide a stable Supernote runtime
-ABI.
-
-## JNI lifetime and reload rules
-
-Generated code uses JavaVM-level shared services for thread attach/detach and
-stores the runtime session's plugin class loader. Long-lived JVM instances use
-owned global handles; call-local values use scoped local references.
-
-Same-process PluginHost reload can reuse the already loaded native library
-while supplying a new child classloader. Therefore V2 has a repeatable
-per-runtime/classloader registration and install path. It must not depend on
-`JNI_OnLoad` running again, and it must not use isolated copied libraries as a
-reload workaround.
-
-Late work carries runtime and feature generation identity. It cannot touch a
-destroyed runtime or accidentally complete against a replacement.
-
-## Build and inspect
+Regenerate and build the feature:
 
 ```bash
 supernote-module update document --yes
 supernote-module validate document --build --verbose
 ```
 
-For strict Android evidence, run the Gradle target directly rather than
-trusting a packaging shell script that may preserve old output after a failure.
-Then inspect generated `index.d.ts`, the plugin runtime native library, ABI,
-and packaged shared-library inventory.
+V2 writes a typed C++ facade below:
 
-A successful local build is not device execution proof. First load,
-same-process reload, JSI install, JNI class loading, BigInt, Promise completion,
-and teardown behavior remain target-device concerns.
+```text
+android/.supernote-module/v2-runtime/include/supernote/<feature-id>/internal.hpp
+```
+
+Find the exact generated header for the feature:
+
+```bash
+find android/.supernote-module/v2-runtime/include/supernote \
+  -name internal.hpp -print
+```
+
+Then include the real generated path and call the generated namespace. A
+generated feature may look like this:
+
+```cpp
+#include <supernote/43cc23fa52b87b4c/internal.hpp>
+
+// @SupernotePluginExport
+std::int32_t rebuildFromJavaScript(std::int32_t page) {
+  return supernote::internal::DocumentFeature::internalJvmPage(page);
+}
+```
+
+Copy the include path and namespace from your generated header; the hash and
+feature name above are examples.
+
+The call flow is:
+
+```text
+JavaScript
+    -> exported C++ function
+    -> generated typed internal facade
+    -> JNI
+    -> Kotlin/Java function
+```
+
+`internalJvmPage` does not appear in TypeScript. Only
+`rebuildFromJavaScript` does.
+
+## Bridge cost and batching
+
+For the overall device results and a shorter route-selection guide, read
+[Performance and Benchmarks](Performance-and-Benchmarks). This section focuses
+on the generated native-to-JVM boundary.
+
+One generated call per live UI event is not automatically a problem. In a
+debug plugin measured on one Supernote Nomad, a tiny call with two numbers took
+about:
+
+```text
+JavaScript -> JSI -> C++                 2.3 microseconds
+JavaScript -> JSI -> JNI -> Kotlin      3.6 microseconds
+JavaScript -> JSI -> JNI -> Java        3.7 microseconds
+```
+
+Those numbers are specific to that device, firmware, build, and small test
+function. They are useful for scale, not a performance promise.
+
+The route to avoid in a large loop is C++ calling a generated JVM function once
+for every item:
+
+```cpp
+for (const Point &point : points) {
+  total += supernote::internal::DocumentFeature::scorePoint(
+      point.x, point.y);
+}
+```
+
+That generated internal route includes feature-session checks, JNI setup,
+conversion, exception checks, and Supernote error mapping on every call. The
+same benchmark measured roughly 19 microseconds for each tiny C++ -> Kotlin
+call after warm-up.
+
+If the points already form one job, cross once and keep the loop in Kotlin or
+Java:
+
+```kotlin
+@SupernotePluginInternal
+fun scorePoints(points: ByteArray): Double {
+  // Decode and process the complete batch here.
+}
+```
+
+The measured difference for 4,096 tiny points was about:
+
+```text
+C++ -> generated JNI -> Kotlin once per point     78.0 milliseconds
+C++ -> generated JNI -> Kotlin once per batch      0.07 milliseconds
+```
+
+The count-only batch above was deliberately the cheapest possible control. If
+C++ actually owns all the coordinates, passing one packed 32 KiB byte buffer
+and decoding it in Kotlin took about 3.45 milliseconds. That was still about
+23 times faster than 4,096 separate generated JNI calls.
+
+For public JavaScript calls, a prebuilt packed point buffer became faster than
+individual scalar calls somewhere between 4 and 16 points in this test. But
+packing one point was slower than passing two numbers, and JavaScript packing
+time was not included. Use bytes when you already have a real collection to
+move, not as ceremony around every scalar call.
+
+The practical rule is:
+
+> Small scalar calls are cheap enough for normal UI events. If you already
+> have a group of values, send one batch. This matters most when C++ calls
+> Kotlin or Java: do the loop on the JVM side instead of crossing generated JNI
+> once per item. Large strings and byte arrays are dominated by copying, so
+> keep data on the side that owns it and return only what the caller needs.
+
+Batching reduces repeated bridge work. It does not make a long synchronous
+operation safe for the JavaScript thread. Mark potentially blocking work async
+even when it accepts one well-designed batch.
+
+## Call an internal JVM service
+
+Use an internal class when several generated calls should share one JVM
+service instance for the feature session:
+
+```kotlin
+@SupernotePluginInternal
+class JvmIndexService {
+  @SupernotePluginInternal
+  fun rebuild(page: Int): Int = page + 17
+}
+```
+
+The generated C++ facade gives the service a nested name:
+
+```cpp
+const auto value =
+    supernote::internal::DocumentFeature::JvmIndexService::rebuild(page);
+```
+
+V2 constructs the service lazily and reuses it for that feature session. It has
+no JavaScript factory. The generator does not add a mutex, so synchronize
+mutable service state when calls may overlap.
+
+## Make the internal call asynchronous
+
+Internal calls use the same explicit async intent as public calls:
+
+```kotlin
+@SupernotePluginInternal
+@SupernotePluginAsync
+fun internalJvmBlocking(page: Int): ByteArray {
+  return readPageBlocking(page)
+}
+```
+
+The generated C++ facade uses a completion callback, not a JavaScript Promise:
+
+```cpp
+static void internalJvmBlocking(
+    std::int32_t page,
+    std::function<void(
+        supernote::Result<std::vector<std::byte>>)> completion);
+```
+
+An ordinary blocking implementation runs on the shared bounded worker
+executor. A deliberately supported Kotlin `suspend` implementation uses the
+coroutine adapter. Both still follow the same cancellation, teardown, and
+single-completion rules.
+
+If this internal operation is wrapped by a public async export, that outer
+export is what creates and settles the JavaScript Promise.
+
+See [Error Handling](Error-Handling#handle-generated-internal-c-errors) for a
+complete `supernote::Result<T>` callback example, stable error codes, callback
+threading, and teardown behavior.
+
+## Call C or C++ from Kotlin or Java
+
+The current generator does not create this direction. There is no generated
+Kotlin-facing version of `internal.hpp`.
+
+It is technically possible to handwrite ordinary JNI because user `.c`, `.cc`,
+`.cpp`, and `.cxx` files are compiled into the plugin's shared generated native
+runtime library. The shape is the usual JVM native method and matching JNI
+entry point:
+
+```kotlin
+package com.example.document
+
+object NativeBridge {
+  @JvmStatic
+  external fun checksum(value: Int): Int
+}
+```
+
+```cpp
+#include <jni.h>
+
+jint nativeChecksum(jint value) {
+  return value + 7;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_example_document_NativeBridge_checksum(
+    JNIEnv *, jclass, jint value) {
+  return nativeChecksum(value);
+}
+```
+
+This is an advanced unmanaged escape hatch, not a generated Supernote route.
+The developer owns the exact JVM name and descriptor, JNI conversions, local
+and global references, exceptions, threading, and native lifetime rules. The
+handwritten boundary does not automatically gain Supernote type validation,
+cancellation, error mapping, or feature-session checks. If it is called inside
+a marked Kotlin or Java export, the outer export still has its normal generated
+behavior, but the generator cannot validate or manage what happens inside the
+handwritten JNI call.
+
+It also has an important PluginHost limitation. A fresh process may resolve the
+name-based JNI method, while a same-process plugin reload may reuse the native
+library with a new child classloader. The generated runtime explicitly
+re-registers its own native methods for that case; it does not register
+arbitrary handwritten methods. A handwritten bridge must therefore be tested
+for both first load and same-process reload, and should not be presented as a
+reload-safe generated capability.
+
+For initial V2, prefer independent exports from each environment. When one
+environment must orchestrate the other, the supported generated direction is
+native C++ calling a marked Kotlin or Java declaration.
+
+## Values that can cross the generated boundary
+
+The initial generated routes support only:
+
+| Meaning | C++ | Kotlin/Java |
+| --- | --- | --- |
+| No value | `void` | `Unit` / `void` |
+| Boolean | `bool` | `Boolean` / `boolean` |
+| 32-bit integer | `std::int32_t` | `Int` / `int` |
+| 64-bit integer | `std::int64_t` | `Long` / `long` |
+| 32-bit float | `float` | `Float` / `float` |
+| 64-bit float | `double` | `Double` / `double` |
+| String | `std::string` | `String` |
+| Bytes | `std::vector<std::byte>` | `ByteArray` / `byte[]` |
+
+Use richer types inside ordinary implementation code and convert them at the
+marked boundary. Object parameters/results, nullable values, generic lists,
+maps, and structs are not part of the initial generated contract.
+
+Strings use UTF-8 when crossing native/JNI boundaries. Bytes are copied as raw
+8-bit patterns, so Java's signed `byte` spelling does not change the data.
+
+## What V2 handles for you
+
+For marked declarations, generation handles:
+
+- JVM compiler discovery and stable adapter entry points;
+- JNI descriptors, class loading, and owned reference lifetimes;
+- C++ caller facades for generated internal routes;
+- argument and result conversion;
+- async worker or coroutine routing;
+- feature/runtime lifetime checks;
+- the single plugin-wide runtime and worker services;
+- the final JSI and TypeScript API.
+
+The current release does not generate a general Kotlin-facing facade for
+calling arbitrary internal C++ declarations. The supported generated
+cross-language caller described on this page is C++ calling marked JVM
+declarations.
+
+## Regenerate, inspect, and test
+
+After changing either language:
+
+```bash
+supernote-module update document --yes
+supernote-module validate document --build --verbose
+```
+
+Check three things before testing the plugin:
+
+1. `index.d.ts` contains only the intended JavaScript exports.
+2. The generated `internal.hpp` contains the expected hidden C++ calls.
+3. The plugin builds from fresh generated output.
+
+A local build proves generation and compilation. First load, same-process
+reload, class loading, Promise completion, and teardown still need testing in
+the target PluginHost.
+
+For language-specific examples, continue with
+[Native Environment: C and C++](JSI-Modules) or
+[JVM Environment: Kotlin and Java](Kotlin-and-Java-Modules).
