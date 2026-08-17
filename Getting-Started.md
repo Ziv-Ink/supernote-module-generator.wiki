@@ -51,7 +51,7 @@ Confirm that the command is available:
 supernote-module --version
 ```
 
-For the current stable V2 startup behavior, that should report `2.0.1` or a
+For the current stable V2 startup behavior, that should report `2.0.3` or a
 later compatible release.
 
 If the package installs but the command is not found, see
@@ -100,8 +100,25 @@ Doctor checks the complete toolchain because one module can use the native
 environment, the JVM environment, or both. It does not use ADB and cannot prove
 that PluginHost on a target device will load and run the result.
 
+Java 17 is the recommended Gradle JVM. V2 accepts Java 17 through 23; Java 17
+and Java 21 were exercised in the platform builds. If several JDKs are
+installed, make sure `java` on `PATH`, `JAVA_HOME`, and any
+`org.gradle.java.home` setting all select the JDK you intend Gradle to use.
+
 If Android Studio builds the plugin but Doctor cannot find the SDK, see
 [Doctor cannot find Android tools](Troubleshooting#doctor-cannot-find-android-tools).
+
+## Host platform notes
+
+The generator and plugin build were checked on macOS ARM64, Linux Mint x86_64,
+and Windows 11 x86_64. These are host-side build results; they do not replace
+testing the finished plugin on its intended Supernote and PluginHost version.
+
+Android C and C++ code is compiled by Android NDK Clang on every host. An
+ordinary Windows plugin build does not require MSVC or GCC. On Windows, keep
+the plugin in a reasonably short path such as `C:\src\my-plugin`. The generator
+keeps its own runtime paths short, but React Native and third-party CMake builds
+can still create long intermediate paths.
 
 ## Open the guided CLI
 

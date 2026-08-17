@@ -81,6 +81,31 @@ contain absolute paths from the old machine. Do not copy
 
 Doctor does not use ADB and cannot prove that a plugin will load on the tablet.
 
+## Gradle is using the wrong Java version
+
+Java 17 is the recommended Gradle JVM. V2 accepts Java 17 through 23. Java 11
+is too old, and Java 24 or newer is outside the supported range.
+
+Check the Java selected by your shell and by Gradle. On Linux or macOS:
+
+```bash
+java -version
+echo "$JAVA_HOME"
+./android/gradlew -version
+```
+
+In Windows PowerShell:
+
+```powershell
+java -version
+$env:JAVA_HOME
+.\android\gradlew.bat -version
+```
+
+Installing Java 17 does not change a stale `JAVA_HOME` or
+`org.gradle.java.home` setting. Run `supernote-module doctor --verbose` from
+the plugin root to see which effective Gradle JVM fails the generator's check.
+
 ## `add` asks for missing choices
 
 In non-interactive mode, the feature package is required. Without `--yes`, the
@@ -323,11 +348,6 @@ See [Error Handling](Error-Handling) for complete `try/catch` examples,
 recommended responses for each stable code, and internal C++
 `supernote::Result<T>` handling.
 
-In 2.0.0, some Kotlin/JVM async failures can lose their original cause and use
-a misleading message such as `unknown C++ implementation failure`. Do not use
-that message to decide which backend failed. Keep the stable error code, retain
-the related PluginHost logcat, and report the missing JVM cause.
-
 ## Gradle succeeds but the packaged plugin is stale
 
 Do not use a packaging script's exit code as the only build check. Run the
@@ -338,30 +358,56 @@ strict Android target first:
 bash buildPlugin.sh
 ```
 
-Then check that the output is fresh and contains the expected `PluginConfig`,
-nested `app.npk`, ABI, and shared libraries. An old package can survive if a
-script logs a Gradle or copy failure and continues.
+On Windows PowerShell:
 
-## It works after restarting PluginHost but not after reinstalling
+```powershell
+.\android\gradlew.bat -p android :app:buildCustomApkDebug --no-daemon
+powershell -ExecutionPolicy Bypass -File .\buildPlugin.ps1
+```
 
-Treat first load and same-process reload as two separate tests. Android may
-reuse the native library while loading the plugin through a new child
-classloader. A route that worked only because `JNI_OnLoad` ran during the first
-load can fail on the second.
+The Android native build uses Android NDK Clang. It does not require MSVC or
+GCC. If CMake reports path-length or intermediate-file failures on Windows,
+move the plugin to a shorter path such as `C:\src\my-plugin` and rebuild.
 
-The tested 2.0.0 build also showed a changed-artifact problem: after adding a
-new export and reinstalling in the same PluginHost process, the package and
-generated files contained the new function but JavaScript still received the
-old feature surface. Restarting PluginHost without clearing its data made the
-new export available.
+Then check that:
 
-For beta testing, restart PluginHost after installing a build whose generated
-API changed. That makes the test usable, but it is not a production fix and
-does not prove same-process update support.
+- the `.snplg` modification time is new;
+- the root `PluginConfig.json` contains the intended `versionCode` and
+  `versionName`;
+- the package contains the expected JavaScript bundle; and
+- its nested `app.npk`, ABI, and shared libraries are current.
 
-Capture:
+An old package can survive if a script logs a Gradle or copy failure and
+continues. A packaging script's successful exit is not enough by itself.
+
+Before installing changed code, increase the root plugin version. The
+feature-level `--package-version` is separate and does not tell PluginHost that
+the complete `.snplg` is a newer install.
+
+## The installed plugin still shows old code
+
+Use this order when installing an update:
+
+```text
+change marked source
+    -> run supernote-module update
+    -> run the strict Gradle build
+    -> increase the root PluginConfig version
+    -> package and inspect the new .snplg
+    -> install it
+```
+
+If the correctly rebuilt and versioned package still appears stale, restart
+PluginHost without clearing its data as a diagnostic step. Do not make clearing
+all PluginHost data the normal update procedure.
+
+Current V2 uses a repeatable classloader-local installation path instead of
+depending only on the first `JNI_OnLoad`. PluginHost installation and package
+caching can still affect which artifact is active. When reporting an update
+problem, capture:
 
 - device model and firmware;
+- generator and root plugin versions;
 - PluginHost process ID before and after the test;
 - whether the first load worked;
 - whether same-process reload worked;
@@ -373,6 +419,31 @@ success as proof that reload works.
 
 Device behavior is only confirmed after testing on the intended Supernote and
 PluginHost version.
+
+## Closing the plugin did not cancel its work
+
+`PluginManager.closePluginView()` can hide the plugin UI without destroying
+its JavaScript runtime or Supernote feature session. On the tested PluginHost,
+closing the view returned to Notes but kept the PluginHost process and mounted
+JavaScript state alive. Accepted native work continued, queued Promise
+callbacks ran, and reopening showed the existing plugin state.
+
+Do not treat closing the view as a guaranteed:
+
+- React component unmount;
+- feature or runtime teardown;
+- cancellation request; or
+- immediate native-resource cleanup.
+
+Accepted asynchronous work may continue after the UI disappears. If actual
+feature teardown occurs while the runtime remains healthy, the generated
+runtime applies its feature-close Promise and cancellation rules. If the
+runtime itself is invalidated, late work cannot touch JSI. Merely hiding the
+view does not necessarily trigger either path.
+
+Initial V2 does not expose `AbortSignal` or another caller-controlled
+cancellation API, so do not invent a hidden cancellation argument around this
+behavior.
 
 ## An update replaced a generated edit
 

@@ -84,6 +84,29 @@ supernote-module validate document --build --verbose
 
 Inspect `index.d.ts` whenever the public API changed.
 
+## Feature versions and plugin versions
+
+The feature package version and the complete plugin version are separate.
+
+The feature's `--package-version` value belongs to the generated local package.
+It does not control how PluginHost identifies an update to the complete
+`.snplg` plugin.
+
+Before packaging an installable plugin update, increase `versionCode` and
+`versionName` in the plugin root's `PluginConfig.json`, for example:
+
+```json
+{
+  "versionCode": "2",
+  "versionName": "0.0.2"
+}
+```
+
+`versionCode` is the installation/update version. `versionName` is the version
+shown to people. Reinstalling changed code with the same plugin ID and the same
+root plugin version may leave the previously installed bundle active. Running
+`supernote-module update` does not increase these root plugin values for you.
+
 ## What Update preserves
 
 Update preserves the C/C++ and Kotlin/Java implementation roots, including:
