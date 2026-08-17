@@ -24,12 +24,12 @@ You can think of it as a wrapper that gives the JavaScript runtime the informati
 
 The CLI calls this package a **feature** because it can be added, updated, validated, and removed on its own. In this Wiki, “module” and “feature” mean the same thing.
 
-A module can contain:
+A module contains:
 
 ```text
 document module
-├── C and C++ code, if you need it
-├── Kotlin and Java code, if you need it
+├── C and C++ code folder
+├── Kotlin and Java code folder
 ├── generated build and connection code
 └── one JavaScript/TypeScript API
 ```
