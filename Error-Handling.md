@@ -84,7 +84,7 @@ The generated boundary checks the call before starting async work:
 | Number outside the generated integer range | synchronous `RangeError` |
 
 For example, `int64` requires JavaScript `bigint`, bytes require
-`Uint8Array`, and initial V2 values do not accept `null`.
+`Uint8Array`, and `null` is accepted only at an explicitly nullable position.
 
 These are programming errors. The generator does not create a worker task or
 pending Promise for a call that does not match the generated TypeScript API.
@@ -159,7 +159,7 @@ supported. Class identity may be lost after serialization or when an error
 crosses into another JavaScript realm. In that case, validate the object and
 compare its `code` against the exported `SupernoteErrorCode` values.
 
-The initial public contract does not include fields such as `backend`,
+The public contract does not include fields such as `backend`,
 `nativeException`, `details`, `operationId`, or `featureId`.
 
 ### Handle generated internal C++ errors

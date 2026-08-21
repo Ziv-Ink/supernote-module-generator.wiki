@@ -7,7 +7,7 @@ naturally in C++.
 This environment can provide the module's complete implementation. It does not
 need Kotlin or Java.
 
-You are also not creating a special “JSI module.” V2 always exposes JavaScript
+You are also not creating a special “JSI module.” V3 always exposes JavaScript
 through generated JSI. C/C++ is the implementation environment you write; JSI
 is the connection the generator builds around it.
 
@@ -173,7 +173,7 @@ JavaScript uses:
 const bytes: Uint8Array = await localMath.loadPage(3);
 ```
 
-For an ordinary blocking C++ function, V2 copies the arguments, registers the
+For an ordinary blocking C++ function, V3 copies the arguments, registers the
 Promise operation, and runs the function on the plugin's shared bounded worker
 executor. Completion returns to the JS thread safely.
 
@@ -184,9 +184,9 @@ Queue capacity is deliberately bounded. If the plugin accepts work faster than
 the executor can hold it, the extra Promise rejects with
 `RESOURCE_EXHAUSTED` instead of allowing an unbounded memory queue.
 
-## Supported C++ values
+## Scalar C++ values
 
-Initial marked C++ declarations support exactly:
+The scalar base types are:
 
 | Meaning | C++ spelling | TypeScript |
 | --- | --- | --- |
@@ -199,9 +199,14 @@ Initial marked C++ declarations support exactly:
 | String | `std::string` | `string` |
 | Bytes | `std::vector<std::byte>` | `Uint8Array` |
 
-Use these canonical spellings at the marked boundary. Similar-looking aliases,
-pointers, references, optional values, arbitrary containers, enums, and structs
-are not accepted automatically.
+Use these canonical spellings at the marked boundary. V3 also supports marked
+string enums, declared copied value structs/classes, `std::vector<T>`,
+`std::optional<T>`, and nominal native-object references in their documented
+positions. Similar-looking aliases, arbitrary containers, unmarked structs,
+raw pointers, numeric handles, and platform-dependent integer spellings are not
+accepted automatically. See
+[Native Objects and Values](Native-Objects-and-Values) for the complete type
+table.
 
 You can use any types you want inside ordinary implementation code. Convert
 them at the small marked boundary.
@@ -257,9 +262,10 @@ Put the complete class in a header under the native source root:
 #include <string>
 #include <vector>
 
-// @SupernotePluginExport
+// @SupernotePluginObject
 class Document {
  public:
+  // @SupernoteConstructor
   explicit Document(std::string path);
 
   // @SupernotePluginExport
@@ -278,8 +284,7 @@ class Document {
 
 Keep the implementation in an ordinary `.cpp` file.
 
-With one eligible public constructor, V2 generates the normal factory
-automatically:
+The explicit constructor marker generates the normal factory:
 
 ```ts
 const document = localMath.Document.create('/path/to/file.note');
@@ -296,7 +301,7 @@ If a class has multiple eligible public constructors, the generator refuses to
 guess. Mark the one JavaScript should use:
 
 ```cpp
-// @SupernotePluginExport
+// @SupernotePluginObject
 class Document {
  public:
   // @SupernoteConstructor
@@ -311,8 +316,11 @@ slow work, keep construction cheap and expose a separate
 explicitly async method or factory-shaped operation once that design fits your
 module.
 
-Object parameters and results, returned-only objects, properties, inheritance,
-and custom factories are not part of the initial object model.
+V3 supports same-family object parameters and results, returned-only objects,
+live marked fields, and explicitly exported functions or methods that return an
+object as factories. Inheritance remains unsupported at the generated boundary.
+Read [Native Objects and Values](Native-Objects-and-Values) for the supported
+type compositions, exact identity rules, and safe inspection APIs.
 
 ## Object lifetime and thread safety
 

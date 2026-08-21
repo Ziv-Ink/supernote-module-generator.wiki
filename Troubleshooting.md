@@ -83,7 +83,7 @@ Doctor does not use ADB and cannot prove that a plugin will load on the tablet.
 
 ## Gradle is using the wrong Java version
 
-Java 17 is the recommended Gradle JVM. V2 accepts Java 17 through 23. Java 11
+Java 17 is the recommended Gradle JVM. V3 accepts Java 17 through 23. Java 11
 is too old, and Java 24 or newer is outside the supported range.
 
 Check the Java selected by your shell and by Gradle. On Linux or macOS:
@@ -131,7 +131,7 @@ supernote-module add document \
   --yes
 ```
 
-## A feature call says `is not installed in the Supernote V2 runtime`
+## A feature call says `is not installed in the Supernote V3 runtime`
 
 Importing a generated package at the top of a JavaScript or TypeScript file is
 supported. The package resolves the active feature when code reads or calls its
@@ -153,7 +153,7 @@ If an ordinary component or event call still fails, run:
 supernote-module validate document --build --verbose
 ```
 
-Then collect the feature name and nearby `SupernoteV2Runtime`, `ReactNativeJS`,
+Then collect the feature name and nearby `SupernoteV3Runtime`, `ReactNativeJS`,
 and native-loading lines from `adb logcat`.
 
 ## JavaScript cannot find the feature package
@@ -200,17 +200,19 @@ supernote-module update document --yes
 `SupernotePluginInternal` is deliberately absent from TypeScript. It creates a
 generated cross-language route, not a JavaScript API.
 
-If two declarations in different languages use the same exported name, V2
+If two declarations in different languages use the same exported name, V3
 reports a collision instead of choosing one.
 
 ## A marker or annotation is rejected
 
-The V2 names are:
+The V3 names are:
 
 ```text
 SupernotePluginExport
 SupernotePluginInternal
 SupernotePluginAsync
+SupernotePluginObject
+SupernotePluginValue
 SupernoteConstructor
 ```
 
@@ -241,7 +243,7 @@ reinterpret recognized invalid intent.
 
 ## A parameter or result type is rejected
 
-The initial generated boundary supports only:
+The generated boundary supports this closed family of types:
 
 ```text
 void
@@ -252,6 +254,11 @@ float32
 float64
 string
 bytes
+string enum
+declared value object
+native reference object
+typed array
+nullable value
 ```
 
 Use richer types inside ordinary implementation code, then convert them at the
@@ -262,7 +269,7 @@ Frequent JavaScript-side mistakes are:
 - passing `number` where `int64` requires `bigint`;
 - passing `ArrayBuffer` or another typed array where bytes require
   `Uint8Array`;
-- passing `null` even though nullable marked values are not supported;
+- passing `null` at a position that was not declared nullable;
 - passing a fractional or out-of-range number to an integer parameter.
 
 Wrong argument count or JavaScript type throws `TypeError`. Invalid numeric
@@ -274,9 +281,10 @@ Marking a class exposes the object type. It does not expose every public
 method:
 
 ```cpp
-// @SupernotePluginExport
+// @SupernotePluginObject
 class Document {
 public:
+  // @SupernoteConstructor
   Document(std::string path);
 
   // @SupernotePluginExport
@@ -286,12 +294,15 @@ public:
 };
 ```
 
-Exactly one eligible public constructor becomes the normal `create` path. If
-several constructors are eligible, mark exactly one with
-`SupernoteConstructor`. Constructors cannot be async.
+Only a constructor explicitly marked with `SupernoteConstructor` becomes the
+normal `create` path. Mark at most one eligible public constructor. A class
+without one is returned-only, and constructors cannot be async.
 
-Object parameters/results, returned-only objects, properties, inheritance, and
-custom factories are not supported yet.
+Object parameters/results, returned-only objects, live marked fields, and
+exported factory-shaped functions/methods are supported. Object transport is
+same-family in current V3; inheritance and arbitrary JavaScript objects remain
+unsupported. Use the generated `.is`, `.accepts`, and `.checkArguments` APIs to
+inspect or route uncertain values safely.
 
 The runtime keeps an accepted async method's receiver alive, but it does not
 lock the object's state. If calls can overlap, make the implementation
@@ -401,7 +412,8 @@ If the correctly rebuilt and versioned package still appears stale, restart
 PluginHost without clearing its data as a diagnostic step. Do not make clearing
 all PluginHost data the normal update procedure.
 
-Current V2 uses a repeatable classloader-local installation path instead of
+Current V3 uses generation-specific native bindings and a repeatable
+classloader-local installation path instead of
 depending only on the first `JNI_OnLoad`. PluginHost installation and package
 caching can still affect which artifact is active. When reporting an update
 problem, capture:
@@ -419,6 +431,41 @@ success as proof that reload works.
 
 Device behavior is only confirmed after testing on the intended Supernote and
 PluginHost version.
+
+## Threads grow after repeated bundle replacement
+
+Current V3 starts its generated worker and cleanup services only when work
+needs them. Invalidating the last session for one native runtime generation
+stops and joins those services. Repeated JavaScript bundle replacement should
+therefore not add another complete V3 worker pool for every generation.
+
+PluginHost and React Native may still create or retire their own threads, and
+PluginHost retains changed native generations up to the documented process
+limit. Judge a trend from checkpoints rather than one sample. For a repeatable
+test, record the same PluginHost PID and collect:
+
+```bash
+adb shell pidof com.ratta.supernote.pluginhost
+adb shell cat /proc/<pid>/status
+adb shell ps -T -p <pid>
+adb logcat -d
+```
+
+The generated runtime logs `stopped process services for runtime generation`
+after final-session invalidation. A reload campaign should have one such marker
+for each retired generation and no repeated groups of V3 executor/cleanup
+threads left behind.
+
+Use the plugin template scripts according to what they actually do:
+
+- `npm run send` rebuilds and sends the JavaScript bundle; it does not rebuild
+  or reinstall changed native code;
+- `npm run run` launches or reopens the installed plugin;
+- `npm run diagnostics` preserves evidence without resetting the process; and
+- `npm run recover` resets PluginHost state when isolation is required.
+
+Always collect diagnostics before recovery. A fresh-process pass cannot replace
+a same-process reload result.
 
 ## Closing the plugin did not cancel its work
 
@@ -441,7 +488,7 @@ runtime applies its feature-close Promise and cancellation rules. If the
 runtime itself is invalidated, late work cannot touch JSI. Merely hiding the
 view does not necessarily trigger either path.
 
-Initial V2 does not expose `AbortSignal` or another caller-controlled
+Current V3 does not expose `AbortSignal` or another caller-controlled
 cancellation API, so do not invent a hidden cancellation argument around this
 behavior.
 

@@ -100,16 +100,16 @@ supernote-module update document --yes
 supernote-module validate document --build --verbose
 ```
 
-V2 writes a typed C++ facade below:
+V3 writes a typed C++ facade below:
 
 ```text
-android/.supernote-module/v2-runtime/include/supernote/<feature-id>/internal.hpp
+android/.supernote-module/v3-runtime/include/supernote/<feature-id>/internal.hpp
 ```
 
 Find the exact generated header for the feature:
 
 ```bash
-find android/.supernote-module/v2-runtime/include/supernote \
+find android/.supernote-module/v3-runtime/include/supernote \
   -name internal.hpp -print
 ```
 
@@ -235,7 +235,7 @@ const auto value =
     supernote::internal::DocumentFeature::JvmIndexService::rebuild(page);
 ```
 
-V2 constructs the service lazily and reuses it for that feature session. It has
+V3 constructs the service lazily and reuses it for that feature session. It has
 no JavaScript factory. The generator does not add a mutex, so synchronize
 mutable service state when calls may overlap.
 
@@ -322,13 +322,13 @@ arbitrary handwritten methods. A handwritten bridge must therefore be tested
 for both first load and same-process reload, and should not be presented as a
 reload-safe generated capability.
 
-For initial V2, prefer independent exports from each environment. When one
+For current V3, prefer independent exports from each environment. When one
 environment must orchestrate the other, the supported generated direction is
 native C++ calling a marked Kotlin or Java declaration.
 
 ## Values that can cross the generated boundary
 
-The initial generated routes support only:
+Generated public and internal routes use the same closed V3 type system:
 
 | Meaning | C++ | Kotlin/Java |
 | --- | --- | --- |
@@ -340,15 +340,23 @@ The initial generated routes support only:
 | 64-bit float | `double` | `Double` / `double` |
 | String | `std::string` | `String` |
 | Bytes | `std::vector<std::byte>` | `ByteArray` / `byte[]` |
+| String enum | marked `enum class` | marked Kotlin/Java enum |
+| Declared value | marked aggregate class/struct | marked data/record/final value class |
+| Typed array | `std::vector<T>` | `List<T>` |
+| Nullable | `std::optional<T>` | `T?` / JSpecify `@Nullable T` |
 
-Use richer types inside ordinary implementation code and convert them at the
-marked boundary. Object parameters/results, nullable values, generic lists,
-maps, and structs are not part of the initial generated contract.
+Declared copied values, enums, arrays, and nullable compositions can cross a
+generated C++/JVM internal route when both families provide the same logical
+schema. Native reference objects cannot cross that family boundary in current
+V3: C++ objects route only to C++, and Kotlin/Java objects remain on the JVM.
+Cross-family object proxies are deferred without changing the public JS/TS type
+model. Maps, arbitrary JavaScript objects, mixed arrays, and callbacks remain
+unsupported.
 
 Strings use UTF-8 when crossing native/JNI boundaries. Bytes are copied as raw
 8-bit patterns, so Java's signed `byte` spelling does not change the data.
 
-## What V2 handles for you
+## What V3 handles for you
 
 For marked declarations, generation handles:
 

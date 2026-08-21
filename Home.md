@@ -2,6 +2,8 @@
 
 Supernote Module Generator adds C, C++, Kotlin, and Java functionality to an existing Supernote plugin and makes it available to JavaScript or TypeScript.
 
+This Wiki describes the V3 generator and object model.
+
 This Wiki assumes that you have already read the [official Supernote plugin documentation](https://docs.supernote.com/) and have an existing plugin project that you want to add a module to.
 
 The goal of the generator is to make it as easy as possible to use native Android APIs or the raw horsepower of the Supernote hardware without writing more boilerplate than anyone should be subjected to.
@@ -126,7 +128,15 @@ Mark work as async when it may block or when the JavaScript API should return a 
 const bytes = await document.loadPage(3);
 ```
 
-You can also expose persistent C++ and JVM-backed objects. Each JavaScript object owns its own implementation instance, and only the methods you mark are visible to JavaScript.
+You can also expose persistent C++ and JVM-backed objects. Each JavaScript
+wrapper references the original implementation instance, repeated exposure has
+stable identity in its active runtime generation, and only the members you mark
+are visible to JavaScript.
+
+V3 also supports native objects as parameters and results, returned-only
+objects, live marked fields, typed arrays, nullability, string enums, and
+declared copied value objects. Read [Native Objects and Values](Native-Objects-and-Values)
+for the complete boundary and inspection model.
 
 ## Do not optimize the wrong boundary
 
@@ -170,6 +180,7 @@ The generator does **not**:
 - **Write Kotlin or Java:** [Kotlin and Java](Kotlin-and-Java-Modules)
 - **Use both environments:** [C/C++ and Kotlin/Java Together](Native-JNI-Modules)
 - **Handle failures:** [Error Handling](Error-Handling)
+- **Use native objects and copied values:** [Native Objects and Values](Native-Objects-and-Values)
 - **Review measured call costs:** [Performance and Benchmarks](Performance-and-Benchmarks)
 - **Understand commands and prompts:** [Using the CLI](Using-the-CLI)
 - **Update, validate, or remove a module:** [Managing Modules](Managing-Modules)

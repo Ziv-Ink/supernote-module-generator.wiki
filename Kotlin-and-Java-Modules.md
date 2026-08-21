@@ -100,7 +100,7 @@ construction.
 
 ## Use Android Context in a module-level API
 
-When marked methods live on a normal class, V2 lazily creates one owner instance
+When marked methods live on a normal class, V3 lazily creates one owner instance
 for that class in each active module session.
 
 ```kotlin
@@ -168,7 +168,7 @@ fun rebuildPage(page: Int): Int = page + 1
 Read [Using Both Environments](Native-JNI-Modules) for a complete internal-call
 example.
 
-## Supported Kotlin and Java values
+## Scalar Kotlin and Java values
 
 | Meaning | Kotlin | Java | TypeScript |
 | --- | --- | --- | --- |
@@ -181,8 +181,12 @@ example.
 | String | `String` | `String` | `string` |
 | Bytes | `ByteArray` | `byte[]` | `Uint8Array` |
 
-Marked values do not currently accept nullability, generic lists, maps,
-structs, enums, unsigned values, or arbitrary object parameters/results.
+These are the scalar base types. V3 additionally supports declared string enums, declared copied value objects,
+homogeneous `List<T>` values, explicit nullability, and same-family native
+object references. It still rejects maps, arbitrary object graphs, raw dynamic
+values, mixed lists, and unsigned values. Read
+[Native Objects and Values](Native-Objects-and-Values) for the recursive type
+rules and canonical source forms.
 
 Use any JVM types you need inside ordinary implementation code and convert at
 the marked boundary.
@@ -280,10 +284,12 @@ instances:
 package com.example.document
 
 import supernote.generated.annotations.SupernotePluginAsync
+import supernote.generated.annotations.SupernoteConstructor
 import supernote.generated.annotations.SupernotePluginExport
+import supernote.generated.annotations.SupernotePluginObject
 
-@SupernotePluginExport
-class Document(private val path: String) {
+@SupernotePluginObject
+class Document @SupernoteConstructor constructor(private val path: String) {
   @SupernotePluginExport
   fun pageCount(): Int = countPages(path)
 
@@ -303,18 +309,20 @@ const count = file.pageCount();
 const bytes = await file.loadPage(0);
 ```
 
-Each `create` call constructs a distinct JVM object. Marking the class exposes
-the object type and its one eligible constructor. Every other method still
+Each `create` call constructs a distinct JVM object. Marking the class with
+`SupernotePluginObject` exposes its nominal object type; marking the constructor
+with `SupernoteConstructor` is what exposes construction. Every method still
 needs its own marker; `clearTemporaryState` remains ordinary Kotlin.
 
-If the class has several eligible constructors, mark exactly one with
-`SupernoteConstructor`. Constructors are synchronous.
+Mark at most one eligible constructor with `SupernoteConstructor`.
+Constructors are synchronous. A class without one is valid and returned-only.
 
 The same model works for a deliberately marked Java class.
 
-Initial objects accept only the value types in the table above. Object
-parameters/results, returned-only objects, inheritance, properties, and custom
-factories are deferred.
+V3 supports same-family object parameters/results, returned-only objects, live
+marked properties/fields, and exported functions or methods that return native
+objects as factories. Inheritance remains unsupported at the generated
+boundary.
 
 ## Object lifetime and concurrency
 
@@ -342,7 +350,7 @@ class IndexService(private val context: Context) {
 }
 ```
 
-V2 creates this service lazily and reuses one instance for that active module
+V3 creates this service lazily and reuses one instance for that active module
 session. It has no JavaScript factory and does not appear in TypeScript.
 
 One cached owner is not automatically thread-safe. Synchronize its state when

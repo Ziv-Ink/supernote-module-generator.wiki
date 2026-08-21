@@ -6,7 +6,7 @@ The practical rule is simple:
 > one batch. This matters most when C++ would otherwise call Kotlin or Java
 > once for every item.
 
-Large strings and byte arrays cost more because V2 copies them. Work that can
+Large strings and byte arrays cost more because V3 copies them. Work that can
 wait or take noticeable time should be async so it does not block JavaScript.
 
 ## What should I choose?
@@ -28,7 +28,10 @@ less than using the right Android API, library, data owner, or threading model.
 
 ## Results at a glance
 
-These are rounded results from a debug build on one physical Supernote Nomad:
+These are rounded results from the earlier V2 benchmark fixtures on one
+physical Supernote Nomad. They remain useful scale guidance for inherited
+scalar/copy routes, but they are not a claim that every V3 object or composite
+route has the same measured cost.
 
 | Test | Measured result | What it tells you |
 | --- | ---: | --- |
@@ -120,7 +123,7 @@ This does not mean you should avoid Kotlin strings. If Kotlin owns the text and
 does the useful work, leave it there and return the result instead of sending
 the same text back and forth.
 
-V2 bytes deliberately use copied ownership. The benchmark copied the visible
+V3 bytes deliberately use copied ownership. The benchmark copied the visible
 `Uint8Array` into the implementation, returned it, and verified a newly owned
 JavaScript array:
 
@@ -181,7 +184,7 @@ pressure sequence ended below its original pre-pressure snapshot.
 
 That did not show simple monotonic retention, but short PSS snapshots cannot
 separate caches, allocator high-water marks, garbage waiting to be collected,
-and real leaks. The covered stress runs completed without a fatal V2 runtime
+and real leaks. The covered stress runs completed without a fatal generated-runtime
 failure; they are not a long-running leak proof.
 
 ## How this was tested

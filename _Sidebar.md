@@ -11,6 +11,7 @@
 
 ## Runtime behavior
 
+- [Native objects and values](Native-Objects-and-Values)
 - [Error handling](Error-Handling)
 - [Performance and benchmarks](Performance-and-Benchmarks)
 

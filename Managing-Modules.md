@@ -29,7 +29,7 @@ The generator owns the surrounding connection code, including:
 - KSP manifests and adapter output;
 - generated CMake and Gradle integration;
 - feature/package README files; and
-- `android/.supernote-module/v2-runtime/`.
+- `android/.supernote-module/v3-runtime/`.
 
 Do not put durable implementation logic in a generated adapter, declaration,
 manifest, build file, or runtime source. Put it in the C/C++ or Kotlin/Java
@@ -322,11 +322,9 @@ First ask whether the customization can live in user-owned source or an
 ordinary library dependency. If it truly requires a generator change, treat it
 as a generator capability and test it there.
 
-## V1 projects
+## Earlier experimental projects
 
-V2 does not include a V1 converter, migration analyzer, compatibility mode, or
-source-rewriting tool. V1 was an implementation baseline, not a supported input
-format.
-
-If an experimental V1 project needs V2, create V2 features and move the
-implementation source deliberately.
+V3 does not include a V1/V2 converter, migration analyzer, compatibility mode,
+or source-rewriting tool. There were no V2 users requiring a migration system.
+For an experimental earlier project, create V3 features and move the
+user-owned implementation source deliberately.
