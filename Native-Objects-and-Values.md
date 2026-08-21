@@ -103,13 +103,14 @@ same logical schema. A native-object leaf still follows the same-family rule.
 | Value object | typed plain object | marked aggregate | marked data class | marked record/final class |
 | Native object | generated nominal interface | `std::shared_ptr<T>`-backed | original object | original object |
 | Typed array | `T[]` | `std::vector<T>` | `List<T>` | `List<T>` |
-| Nullable | <code>T&nbsp;&#124;&nbsp;null</code> | `std::optional<T>` | `T?` | JSpecify `@Nullable T` |
+| Nullable | `T` or `null` | `std::optional<T>` | `T?` | JSpecify `@Nullable T` |
 
 Arrays are dense and homogeneous. They may contain any supported non-`void`
 type, including native-object references that satisfy the route family.
 `Uint8Array` remains the distinct bytes type rather than becoming `number[]`.
 A nullable field is still required; it may contain `null`, but it may not be
-missing or `undefined`.
+missing or `undefined`. In TypeScript, a nullable position is spelled
+`T | null`.
 
 V3 deliberately rejects arbitrary JavaScript/JSON trees, `any`, callbacks,
 functions, `Map`, `Set`, `Date`, symbols, mixed or sparse arrays, tuples,
