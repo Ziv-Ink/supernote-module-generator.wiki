@@ -103,7 +103,7 @@ same logical schema. A native-object leaf still follows the same-family rule.
 | Value object | typed plain object | marked aggregate | marked data class | marked record/final class |
 | Native object | generated nominal interface | `std::shared_ptr<T>`-backed | original object | original object |
 | Typed array | `T[]` | `std::vector<T>` | `List<T>` | `List<T>` |
-| Nullable | `T | null` | `std::optional<T>` | `T?` | JSpecify `@Nullable T` |
+| Nullable | <code>T&nbsp;|&nbsp;null</code> | `std::optional<T>` | `T?` | JSpecify `@Nullable T` |
 
 Arrays are dense and homogeneous. They may contain any supported non-`void`
 type, including native-object references that satisfy the route family.
