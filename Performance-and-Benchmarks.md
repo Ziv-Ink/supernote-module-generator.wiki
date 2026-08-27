@@ -6,7 +6,7 @@ The practical rule is simple:
 > one batch. This matters most when C++ would otherwise call Kotlin or Java
 > once for every item.
 
-Large strings and byte arrays cost more because V3 copies them. Work that can
+Large strings and byte arrays cost more because V4 copies them. Work that can
 wait or take noticeable time should be async so it does not block JavaScript.
 
 ## What should I choose?
@@ -30,7 +30,7 @@ less than using the right Android API, library, data owner, or threading model.
 
 These are rounded results from the earlier V2 benchmark fixtures on one
 physical Supernote Nomad. They remain useful scale guidance for inherited
-scalar/copy routes, but they are not a claim that every V3 object or composite
+scalar/copy routes, but they are not a claim that every V4 object or composite
 route has the same measured cost.
 
 | Test | Measured result | What it tells you |
@@ -123,7 +123,7 @@ This does not mean you should avoid Kotlin strings. If Kotlin owns the text and
 does the useful work, leave it there and return the result instead of sending
 the same text back and forth.
 
-V3 bytes deliberately use copied ownership. The benchmark copied the visible
+V4 bytes deliberately use copied ownership. The benchmark copied the visible
 `Uint8Array` into the implementation, returned it, and verified a newly owned
 JavaScript array:
 

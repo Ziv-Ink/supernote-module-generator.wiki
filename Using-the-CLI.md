@@ -131,7 +131,7 @@ run from a valid plugin root.
 supernote-module add [PACKAGE] [options]
 ```
 
-The important V3 choice is which environment to scaffold, not a permanent
+The important V4 choice is which environment to scaffold, not a permanent
 backend:
 
 ```bash
@@ -369,7 +369,7 @@ supernote-module doctor --json
 ```
 
 Doctor checks the JavaScript, Android, Kotlin/KSP, C23/C++23, NDK, CMake,
-Gradle, and JSI requirements used by V3's plugin-level runtime.
+Gradle, and JSI requirements used by V4's plugin-level runtime.
 
 It deliberately has no Native/JNI/JSI selector. JSI and JNI are generated
 routes, while the developer chooses the native environment, the JVM

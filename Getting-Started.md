@@ -1,6 +1,6 @@
 # Getting Started
 
-This page walks through adding one V3 module to an existing Supernote plugin,
+This page walks through adding one V4 module to an existing Supernote plugin,
 choosing an implementation environment, writing a function, generating the
 bindings, and calling it from JavaScript. The CLI calls each managed module a
 **feature**.
@@ -51,8 +51,8 @@ Confirm that the command is available:
 supernote-module --version
 ```
 
-That should report the V3 version you installed. A development checkout reports
-`3.0.0.dev0`; a published V3 release reports its corresponding `3.x` version.
+That should report the V4 version you installed. The first published V4 release
+reports `4.0.0`.
 
 If the package installs but the command is not found, see
 [Troubleshooting](Troubleshooting#supernote-module-is-not-found).
@@ -87,7 +87,7 @@ Get-Item PluginConfig.json, package.json, android
 
 ## Run Doctor
 
-Doctor checks the JavaScript and Android tools needed by the shared V3 runtime:
+Doctor checks the JavaScript and Android tools needed by the shared V4 runtime:
 
 ```bash
 supernote-module doctor
@@ -100,7 +100,7 @@ Doctor checks the complete toolchain because one module can use the native
 environment, the JVM environment, or both. It does not use ADB and cannot prove
 that PluginHost on a target device will load and run the result.
 
-Java 17 is the recommended Gradle JVM. V3 accepts Java 17 through 23; Java 17
+Java 17 is the recommended Gradle JVM. V4 accepts Java 17 through 23; Java 17
 and Java 21 were exercised in the platform builds. If several JDKs are
 installed, make sure `java` on `PATH`, `JAVA_HOME`, and any
 `org.gradle.java.home` setting all select the JDK you intend Gradle to use.
@@ -220,7 +220,7 @@ Only the source roots you selected need to exist initially.
 The plugin also gets one shared generated runtime below:
 
 ```text
-android/.supernote-module/v3-runtime/
+android/.supernote-module/v4-runtime/
 ```
 
 That runtime belongs to the whole plugin. Adding three modules does not create
@@ -255,7 +255,7 @@ import supernote.generated.annotations.SupernotePluginExport
 fun pageCount(): Int = 42
 ```
 
-Do not mark both examples with the same public name in one module. V3 rejects
+Do not mark both examples with the same public name in one module. V4 rejects
 cross-language duplicate API names instead of guessing which implementation you
 meant.
 
@@ -270,6 +270,26 @@ After changing marked source, run:
 supernote-module update document --yes
 supernote-module validate document --build --verbose
 ```
+
+## Release-qualified command sequence
+
+The V4 release workflow runs the following source-backed commands against a
+disposable copy of the pinned official plugin template. This block is kept
+machine-readable so documentation and the shipped CLI cannot silently drift.
+
+<!-- snv4-release-commands:start -->
+```bash
+supernote-module add wiki-feature \
+  --starter cpp --starter kotlin \
+  --javascript-name WikiFeature \
+  --android-namespace com.example.wiki_feature \
+  --package-manager npm --yes
+supernote-module update wiki-feature --dry-run
+supernote-module update wiki-feature --yes
+supernote-module check
+supernote-module repair --dry-run
+```
+<!-- snv4-release-commands:end -->
 
 The Android build lets KSP inspect Kotlin/Java declarations, scans C++ markers,
 merges both environments into one module API, regenerates `index.d.ts`, and

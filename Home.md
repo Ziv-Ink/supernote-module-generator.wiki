@@ -2,7 +2,7 @@
 
 Supernote Module Generator adds C, C++, Kotlin, and Java functionality to an existing Supernote plugin and makes it available to JavaScript or TypeScript.
 
-This Wiki describes the V3 generator and object model.
+This Wiki describes the V4 generator and object model.
 
 This Wiki assumes that you have already read the [official Supernote plugin documentation](https://docs.supernote.com/) and have an existing plugin project that you want to add a module to.
 
@@ -133,7 +133,7 @@ wrapper references the original implementation instance, repeated exposure has
 stable identity in its active runtime generation, and only the members you mark
 are visible to JavaScript.
 
-V3 also supports native objects as parameters and results, returned-only
+V4 also supports native objects as parameters and results, returned-only
 objects, live marked fields, typed arrays, nullability, string enums, and
 declared copied value objects. Read [Native Objects and Values](Native-Objects-and-Values)
 for the complete boundary and inspection model.
