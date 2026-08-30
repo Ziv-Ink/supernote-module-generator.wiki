@@ -7,15 +7,15 @@ naturally in C++.
 This environment can provide the module's complete implementation. It does not
 need Kotlin or Java.
 
-You are also not creating a special “JSI module.” V4 always exposes JavaScript
+You are also not creating a special “JSI module.” The generator always exposes JavaScript
 through generated JSI. C/C++ is the implementation environment you write; JSI
 is the connection the generator builds around it.
 
 ## Add a C/C++ starter
 
 ```bash
-supernote-module doctor
-supernote-module add local-math --starter cpp --yes
+sn-module-gen doctor
+sn-module-gen add local-math --starter cpp --yes
 ```
 
 The starter creates a C++ example under:
@@ -173,7 +173,7 @@ JavaScript uses:
 const bytes: Uint8Array = await localMath.loadPage(3);
 ```
 
-For an ordinary blocking C++ function, V4 copies the arguments, registers the
+For an ordinary blocking C++ function, the generator copies the arguments, registers the
 Promise operation, and runs the function on the plugin's shared bounded worker
 executor. Completion returns to the JS thread safely.
 
@@ -199,7 +199,7 @@ The scalar base types are:
 | String | `std::string` | `string` |
 | Bytes | `std::vector<std::byte>` | `Uint8Array` |
 
-Use these canonical spellings at the marked boundary. V4 also supports marked
+Use these canonical spellings at the marked boundary. The generator also supports marked
 string enums, declared copied value structs/classes, `std::vector<T>`,
 `std::optional<T>`, and nominal native-object references in their documented
 positions. Similar-looking aliases, arbitrary containers, unmarked structs,
@@ -316,7 +316,7 @@ slow work, keep construction cheap and expose a separate
 explicitly async method or factory-shaped operation once that design fits your
 module.
 
-V4 supports same-family object parameters and results, returned-only objects,
+The generator supports same-family object parameters and results, returned-only objects,
 live marked fields, and explicitly exported functions or methods that return an
 object as factories. Inheritance remains unsupported at the generated boundary.
 Read [Native Objects and Values](Native-Objects-and-Values) for the supported
@@ -376,8 +376,8 @@ the generated native-to-JVM internal caller pattern.
 After changing marked declarations:
 
 ```bash
-supernote-module update local-math --yes
-supernote-module validate local-math --build --verbose
+sn-module-gen update local-math --yes
+sn-module-gen validate local-math --build --verbose
 ```
 
 Then inspect:

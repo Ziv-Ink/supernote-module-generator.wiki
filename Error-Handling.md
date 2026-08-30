@@ -225,13 +225,36 @@ JS runtime shuts down
 The Promise belongs to the disappearing JavaScript realm, so trying to reject
 it during runtime shutdown would be unsafe.
 
+## CLI diagnostics
+
+The generator CLI has a separate, versioned diagnostic contract. Automation
+should use `--json`, check the process exit code, and read the stable diagnostic
+code instead of parsing human-readable sentences:
+
+```bash
+sn-module-gen check --json
+sn-module-gen repair --dry-run --json
+sn-module-gen validate --all --json
+```
+
+The public JSON contract uses `schema_version` `"1.0"`. Diagnostic codes start
+with `SNMG_`. Representative families include input errors such as
+`SNMG_INPUT_INVALID`, generated-artifact errors beginning with
+`SNMG_ARTIFACT_`, and explicit states such as `SNMG_WIRING_INVALID`,
+`SNMG_DEPENDENCY_INVALID`, `SNMG_DEPENDENCY_LINK_MISSING`, `SNMG_BUILD_FAILED`,
+`SNMG_BUILD_MUTATED_SOURCE`, `SNMG_TEMPLATE_DRIFT`,
+`SNMG_TEMPLATE_MISSING`, and `SNMG_RESTART_REQUIRED`.
+
+Treat only documented codes and schema fields as stable. Debug-only details,
+subprocess wording, file ordering, and formatted terminal messages can change.
+
 ## Reporting a failure
 
-Include the error code and message, `supernote-module --version`, the smallest
+Include the error code and message, `sn-module-gen --version`, the smallest
 marked declaration that reproduces the problem, and the full output from:
 
 ```bash
-supernote-module validate <module-name> --build --verbose
+sn-module-gen validate <module-name> --build --verbose
 ```
 
 For device-only failures, also include the Supernote model, firmware, whether

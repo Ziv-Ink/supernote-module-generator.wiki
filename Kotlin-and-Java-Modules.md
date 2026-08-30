@@ -13,8 +13,8 @@ environments join one JavaScript/TypeScript API.
 ## Add a Kotlin/Java starter
 
 ```bash
-supernote-module doctor
-supernote-module add document --starter kotlin --yes
+sn-module-gen doctor
+sn-module-gen add document --starter kotlin --yes
 ```
 
 The Kotlin starter is created below the module's JVM source root:
@@ -100,7 +100,7 @@ construction.
 
 ## Use Android Context in a module-level API
 
-When marked methods live on a normal class, V4 lazily creates one owner instance
+When marked methods live on a normal class, the generator lazily creates one owner instance
 for that class in each active module session.
 
 ```kotlin
@@ -181,7 +181,7 @@ example.
 | String | `String` | `String` | `string` |
 | Bytes | `ByteArray` | `byte[]` | `Uint8Array` |
 
-These are the scalar base types. V4 additionally supports declared string enums, declared copied value objects,
+These are the scalar base types. The generator additionally supports declared string enums, declared copied value objects,
 homogeneous `List<T>` values, explicit nullability, and same-family native
 object references. It still rejects maps, arbitrary object graphs, raw dynamic
 values, mixed lists, and unsigned values. Read
@@ -319,7 +319,7 @@ Constructors are synchronous. A class without one is valid and returned-only.
 
 The same model works for a deliberately marked Java class.
 
-V4 supports same-family object parameters/results, returned-only objects, live
+The generator supports same-family object parameters/results, returned-only objects, live
 marked properties/fields, and exported functions or methods that return native
 objects as factories. Inheritance remains unsupported at the generated
 boundary.
@@ -350,7 +350,7 @@ class IndexService(private val context: Context) {
 }
 ```
 
-V4 creates this service lazily and reuses one instance for that active module
+The generator creates this service lazily and reuses one instance for that active module
 session. It has no JavaScript factory and does not appear in TypeScript.
 
 One cached owner is not automatically thread-safe. Synchronize its state when
@@ -375,8 +375,8 @@ Promise rejection.
 After changing annotations, constructors, parameter types, or return types:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
 KSP reads what the Kotlin/Java compiler actually sees. Diagnostics point back

@@ -29,7 +29,7 @@ The generator owns the surrounding connection code, including:
 - KSP manifests and adapter output;
 - generated CMake and Gradle integration;
 - feature/package README files; and
-- `android/.supernote-module/v4-runtime/`.
+- `android/.supernote-module/runtime/`.
 
 Do not put durable implementation logic in a generated adapter, declaration,
 manifest, build file, or runtime source. Put it in the C/C++ or Kotlin/Java
@@ -62,7 +62,7 @@ run a broad Git clean or reset merely to make the plugin look tidy.
 After upgrading the generator or changing feature integration:
 
 ```bash
-supernote-module update document
+sn-module-gen update document
 ```
 
 The interactive command shows what it will replace, preserve, and change in the
@@ -71,7 +71,7 @@ parent plugin. Review that summary before accepting it.
 For automation:
 
 ```bash
-supernote-module update document --yes --plain
+sn-module-gen update document --yes --plain
 ```
 
 After Update:
@@ -79,7 +79,7 @@ After Update:
 ```bash
 git status --short
 git diff
-supernote-module validate document --build --verbose
+sn-module-gen validate document --build --verbose
 ```
 
 Inspect `index.d.ts` whenever the public API changed.
@@ -105,7 +105,7 @@ Before packaging an installable plugin update, increase `versionCode` and
 `versionCode` is the installation/update version. `versionName` is the version
 shown to people. Reinstalling changed code with the same plugin ID and the same
 root plugin version may leave the previously installed bundle active. Running
-`supernote-module update` does not increase these root plugin values for you.
+`sn-module-gen update` does not increase these root plugin values for you.
 
 ## What Update preserves
 
@@ -131,7 +131,7 @@ It does not:
 - infer a permanent backend;
 - expose unmarked public language members;
 - rename the npm package, JavaScript feature name, or Android namespace;
-- add V1 compatibility behavior; or
+- add compatibility behavior for pre-public V1 through V4 layouts; or
 - preserve manual edits made inside generator-owned output.
 
 When an identity really needs to change, create a new feature with the intended
@@ -145,7 +145,7 @@ Starter selection controls only the first example files.
 A module created with:
 
 ```bash
-supernote-module add document --starter cpp --yes
+sn-module-gen add document --starter cpp --yes
 ```
 
 can later gain Kotlin or Java under its JVM source root. A module started in the
@@ -156,8 +156,8 @@ There is no conversion step and no metadata switch. Add the source, mark only
 the declarations that need generated routing, then run:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
 See [Using Both Environments](Native-JNI-Modules) when native C++ needs to call
@@ -193,13 +193,13 @@ If both lockfiles exist, the CLI asks you to resolve the ambiguity or pass
 For a quick structure and integration check:
 
 ```bash
-supernote-module validate document
+sn-module-gen validate document
 ```
 
 After changing marked declarations, use the build path:
 
 ```bash
-supernote-module validate document --build --verbose
+sn-module-gen validate document --build --verbose
 ```
 
 The build is where KSP sees Kotlin/Java source and the common generator rebuilds
@@ -212,30 +212,61 @@ same-process plugin reload.
 ## Validate every feature
 
 ```bash
-supernote-module validate --all
+sn-module-gen validate --all
 ```
 
 For machine-readable CI output:
 
 ```bash
-supernote-module validate --all --json
+sn-module-gen validate --all --json
 ```
 
 `--all` reports all feature failures before returning failure instead of
 stopping after the first one.
+
+## Check canonical generated state
+
+Validation checks feature structure and integration. Check is the
+authoritative read-only comparison of the complete generated project with its
+semantic inputs and integrity manifest:
+
+```bash
+sn-module-gen check
+sn-module-gen check --json
+```
+
+Use `--build` when the same gate must also compile the Android project:
+
+```bash
+sn-module-gen check --build --verbose
+```
+
+## Preview or apply a complete repair
+
+Repair is a dry run unless you explicitly pass `--yes`:
+
+```bash
+sn-module-gen repair --dry-run --diff
+sn-module-gen repair --yes
+sn-module-gen check
+```
+
+The preview includes transitively affected generated targets. Repair preserves
+the user-owned implementation roots. When the project is already canonical,
+the preview and a second repair are true no-ops.
 
 ## Remove one feature
 
 Interactive removal asks you to type the exact package name:
 
 ```bash
-supernote-module remove document
+sn-module-gen remove document
 ```
 
 For automation, make the target explicit:
 
 ```bash
-supernote-module remove document --yes --plain
+sn-module-gen remove document --yes --plain
 ```
 
 Remove updates the parent dependency and rebuilds the shared runtime registry
@@ -255,13 +286,13 @@ REMOVE ALL
 Start it with:
 
 ```bash
-supernote-module remove --all
+sn-module-gen remove --all
 ```
 
 For automation:
 
 ```bash
-supernote-module remove --all --yes --plain
+sn-module-gen remove --all --yes --plain
 ```
 
 `--yes` is accepted only when the target is already unambiguous. It never turns
@@ -275,7 +306,7 @@ To remove the three documented plugin build directories as part of the same
 operation, opt in explicitly:
 
 ```bash
-supernote-module remove document --delete-build-files --yes
+sn-module-gen remove document --delete-build-files --yes
 ```
 
 The cleanup scope is exactly:
@@ -304,7 +335,7 @@ transaction.
 Start with:
 
 ```bash
-supernote-module doctor --verbose
+sn-module-gen doctor --verbose
 git status --short
 git diff
 ```
@@ -324,7 +355,8 @@ as a generator capability and test it there.
 
 ## Earlier experimental projects
 
-V4 does not migrate or reinterpret V1, V2, or V3 projects. Recognized legacy,
-mixed-generation, malformed, and unmanifested generated layouts are rejected
-before mutation. Create a clean V4 plugin generation and move only the
-user-owned implementation source deliberately.
+The public 0.1.0 generator does not migrate or reinterpret pre-public V1, V2,
+V3, or V4 projects. Recognized legacy, mixed-generation, malformed, and
+unmanifested generated layouts are rejected before mutation. Start with a
+clean plugin and move only reviewed user-owned implementation source
+deliberately.

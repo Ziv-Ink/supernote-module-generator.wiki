@@ -13,31 +13,38 @@ Start with the first two before debugging JNI or JSI.
 From the plugin root, run:
 
 ```bash
-supernote-module --version
-supernote-module doctor --verbose
-supernote-module validate --all --verbose
+sn-module-gen --version
+sn-module-gen doctor --verbose
+sn-module-gen check
+sn-module-gen validate --all --verbose
 ```
 
 If you recently changed a marker, type, constructor, or source file, regenerate
 the feature too:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
 Replace `document` with the feature's package name.
 
+If Check reports drift, preview the complete canonical repair before writing:
+
+```bash
+sn-module-gen repair --dry-run --diff
+```
+
 For scripts and CI, add `--json` and use the command's exit code. Do not parse
 the wording of human-readable output.
 
-## `supernote-module` is not found
+## `sn-module-gen` is not found
 
 Check which Python environment contains the package:
 
 ```bash
-python3 -m pip show supernote-module-generator
-python3 -m pip install --upgrade supernote-module-generator
+python3 -m pip show sn-module-gen
+python3 -m pip install --upgrade sn-module-gen
 ```
 
 If `pip` finds the distribution but the command is still missing, its scripts
@@ -83,7 +90,7 @@ Doctor does not use ADB and cannot prove that a plugin will load on the tablet.
 
 ## Gradle is using the wrong Java version
 
-Java 17 is the recommended Gradle JVM. V4 accepts Java 17 through 23. Java 11
+Java 17 is the recommended Gradle JVM. The generator accepts Java 17 through 23. Java 11
 is too old, and Java 24 or newer is outside the supported range.
 
 Check the Java selected by your shell and by Gradle. On Linux or macOS:
@@ -103,7 +110,7 @@ $env:JAVA_HOME
 ```
 
 Installing Java 17 does not change a stale `JAVA_HOME` or
-`org.gradle.java.home` setting. Run `supernote-module doctor --verbose` from
+`org.gradle.java.home` setting. Run `sn-module-gen doctor --verbose` from
 the plugin root to see which effective Gradle JVM fails the generator's check.
 
 ## `add` asks for missing choices
@@ -114,7 +121,7 @@ command also needs every choice that would affect generated output.
 This is a complete minimal command:
 
 ```bash
-supernote-module add document --starter cpp --yes
+sn-module-gen add document --starter cpp --yes
 ```
 
 Use `--starter kotlin` for a Kotlin example, or repeat `--starter` to create
@@ -125,13 +132,13 @@ If both `package-lock.json` and `yarn.lock` exist, clean up the plugin's package
 manager state or choose explicitly:
 
 ```bash
-supernote-module add document \
+sn-module-gen add document \
   --starter kotlin \
   --package-manager npm \
   --yes
 ```
 
-## A feature call says `is not installed in the Supernote V4 runtime`
+## A feature call says `is not installed in the Supernote generated runtime`
 
 Importing a generated package at the top of a JavaScript or TypeScript file is
 supported. The package resolves the active feature when code reads or calls its
@@ -150,10 +157,10 @@ with an arbitrary delayed `require()`.
 If an ordinary component or event call still fails, run:
 
 ```bash
-supernote-module validate document --build --verbose
+sn-module-gen validate document --build --verbose
 ```
 
-Then collect the feature name and nearby `SupernoteV4Runtime`, `ReactNativeJS`,
+Then collect the feature name and nearby `SupernoteModuleRuntime`, `ReactNativeJS`,
 and native-loading lines from `adb logcat`.
 
 ## JavaScript cannot find the feature package
@@ -161,7 +168,7 @@ and native-loading lines from `adb logcat`.
 Validate the feature first:
 
 ```bash
-supernote-module validate document --verbose
+sn-module-gen validate document --verbose
 ```
 
 Validation checks that the feature is linked from the plugin's `package.json`
@@ -194,18 +201,18 @@ fun pageCount(): Double
 Then regenerate:
 
 ```bash
-supernote-module update document --yes
+sn-module-gen update document --yes
 ```
 
 `SupernotePluginInternal` is deliberately absent from TypeScript. It creates a
 generated cross-language route, not a JavaScript API.
 
-If two declarations in different languages use the same exported name, V4
+If two declarations in different languages use the same exported name, the generator
 reports a collision instead of choosing one.
 
 ## A marker or annotation is rejected
 
-The V4 names are:
+The generated marker names are:
 
 ```text
 SupernotePluginExport
@@ -300,7 +307,7 @@ without one is returned-only, and constructors cannot be async.
 
 Object parameters/results, returned-only objects, live marked fields, and
 exported factory-shaped functions/methods are supported. Object transport is
-same-family in current V4; inheritance and arbitrary JavaScript objects remain
+same-family in the current generator; inheritance and arbitrary JavaScript objects remain
 unsupported. Use the generated `.is`, `.accepts`, and `.checkArguments` APIs to
 inspect or route uncertain values safely.
 
@@ -401,7 +408,7 @@ Use this order when installing an update:
 
 ```text
 change marked source
-    -> run supernote-module update
+    -> run sn-module-gen update
     -> run the strict Gradle build
     -> increase the root PluginConfig version
     -> package and inspect the new .snplg
@@ -412,7 +419,7 @@ If the correctly rebuilt and versioned package still appears stale, restart
 PluginHost without clearing its data as a diagnostic step. Do not make clearing
 all PluginHost data the normal update procedure.
 
-Current V4 uses generation-specific native bindings and a repeatable
+The current generator uses generation-specific native bindings and a repeatable
 classloader-local installation path instead of
 depending only on the first `JNI_OnLoad`. PluginHost installation and package
 caching can still affect which artifact is active. When reporting an update
@@ -434,10 +441,10 @@ PluginHost version.
 
 ## Threads grow after repeated bundle replacement
 
-Current V4 starts its generated worker and cleanup services only when work
+The current generator starts its generated worker and cleanup services only when work
 needs them. Invalidating the last session for one native runtime generation
 stops and joins those services. Repeated JavaScript bundle replacement should
-therefore not add another complete V4 worker pool for every generation.
+therefore not add another complete worker pool for every generation.
 
 PluginHost and React Native may still create or retire their own threads, and
 PluginHost retains changed native generations up to the documented process
@@ -453,7 +460,7 @@ adb logcat -d
 
 The generated runtime logs `stopped process services for runtime generation`
 after final-session invalidation. A reload campaign should have one such marker
-for each retired generation and no repeated groups of V4 executor/cleanup
+for each retired generation and no repeated groups of generated executor/cleanup
 threads left behind.
 
 Use the plugin template scripts according to what they actually do:
@@ -488,7 +495,7 @@ runtime applies its feature-close Promise and cancellation rules. If the
 runtime itself is invalidated, late work cannot touch JSI. Merely hiding the
 view does not necessarily trigger either path.
 
-Current V4 does not expose `AbortSignal` or another caller-controlled
+The current generator does not expose `AbortSignal` or another caller-controlled
 cancellation API, so do not invent a hidden cancellation argument around this
 behavior.
 

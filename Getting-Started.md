@@ -1,6 +1,6 @@
 # Getting Started
 
-This page walks through adding one V4 module to an existing Supernote plugin,
+This page walks through adding one generated module to an existing Supernote plugin,
 choosing an implementation environment, writing a function, generating the
 bindings, and calling it from JavaScript. The CLI calls each managed module a
 **feature**.
@@ -29,6 +29,10 @@ generator's changes.
 You do not need a perfectly clean repository. You just need a safe way to
 review and recover your own work.
 
+The public 0.1.0 generator intentionally does not migrate pre-public V1 through
+V4 generated layouts. Begin with a clean plugin and move only reviewed
+user-owned C/C++, Kotlin, or Java implementation source into the new feature.
+
 ## Install the generator
 
 Python 3.9 or newer is required.
@@ -36,26 +40,25 @@ Python 3.9 or newer is required.
 On Linux or macOS:
 
 ```bash
-python3 -m pip install --upgrade supernote-module-generator
+python3 -m pip install --upgrade sn-module-gen
 ```
 
 On Windows, a common form is:
 
 ```powershell
-py -m pip install --upgrade supernote-module-generator
+py -m pip install --upgrade sn-module-gen
 ```
 
 Confirm that the command is available:
 
 ```bash
-supernote-module --version
+sn-module-gen --version
 ```
 
-That should report the V4 version you installed. The first published V4 release
-reports `4.0.0`.
+That should report `sn-module-gen 0.1.0` for the first public release.
 
 If the package installs but the command is not found, see
-[Troubleshooting](Troubleshooting#supernote-module-is-not-found).
+[Troubleshooting](Troubleshooting#sn-module-gen-is-not-found).
 
 ## Run from the plugin root
 
@@ -87,10 +90,10 @@ Get-Item PluginConfig.json, package.json, android
 
 ## Run Doctor
 
-Doctor checks the JavaScript and Android tools needed by the shared V4 runtime:
+Doctor checks the JavaScript and Android tools needed by the shared generated runtime:
 
 ```bash
-supernote-module doctor
+sn-module-gen doctor
 ```
 
 This includes Java, Gradle, the Android SDK, Kotlin/KSP, CMake, the NDK, C23,
@@ -100,7 +103,7 @@ Doctor checks the complete toolchain because one module can use the native
 environment, the JVM environment, or both. It does not use ADB and cannot prove
 that PluginHost on a target device will load and run the result.
 
-Java 17 is the recommended Gradle JVM. V4 accepts Java 17 through 23; Java 17
+Java 17 is the recommended Gradle JVM. The generator accepts Java 17 through 23; Java 17
 and Java 21 were exercised in the platform builds. If several JDKs are
 installed, make sure `java` on `PATH`, `JAVA_HOME`, and any
 `org.gradle.java.home` setting all select the JDK you intend Gradle to use.
@@ -125,7 +128,7 @@ can still create long intermediate paths.
 For the normal interactive workflow, run:
 
 ```bash
-supernote-module
+sn-module-gen
 ```
 
 The main menu contains:
@@ -184,9 +187,9 @@ screen.
 The same choices are available without opening the main menu:
 
 ```bash
-supernote-module add document --starter cpp --yes
-supernote-module add document --starter kotlin --yes
-supernote-module add document --starter cpp --starter kotlin --yes
+sn-module-gen add document --starter cpp --yes
+sn-module-gen add document --starter kotlin --yes
+sn-module-gen add document --starter cpp --starter kotlin --yes
 ```
 
 `--yes` accepts documented defaults; it does not turn on every optional or
@@ -220,7 +223,7 @@ Only the source roots you selected need to exist initially.
 The plugin also gets one shared generated runtime below:
 
 ```text
-android/.supernote-module/v4-runtime/
+android/.supernote-module/runtime/
 ```
 
 That runtime belongs to the whole plugin. Adding three modules does not create
@@ -255,7 +258,7 @@ import supernote.generated.annotations.SupernotePluginExport
 fun pageCount(): Int = 42
 ```
 
-Do not mark both examples with the same public name in one module. V4 rejects
+Do not mark both examples with the same public name in one module. The generator rejects
 cross-language duplicate API names instead of guessing which implementation you
 meant.
 
@@ -267,29 +270,29 @@ ordinary implementation code, even when it is public in its own language.
 After changing marked source, run:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
 ## Release-qualified command sequence
 
-The V4 release workflow runs the following source-backed commands against a
+The release workflow runs the following source-backed commands against a
 disposable copy of the pinned official plugin template. This block is kept
 machine-readable so documentation and the shipped CLI cannot silently drift.
 
-<!-- snv4-release-commands:start -->
+<!-- sn-module-gen-release-commands:start -->
 ```bash
-supernote-module add wiki-feature \
+sn-module-gen add wiki-feature \
   --starter cpp --starter kotlin \
   --javascript-name WikiFeature \
   --android-namespace com.example.wiki_feature \
   --package-manager npm --yes
-supernote-module update wiki-feature --dry-run
-supernote-module update wiki-feature --yes
-supernote-module check
-supernote-module repair --dry-run
+sn-module-gen update wiki-feature --dry-run
+sn-module-gen update wiki-feature --yes
+sn-module-gen check
+sn-module-gen repair --dry-run
 ```
-<!-- snv4-release-commands:end -->
+<!-- sn-module-gen-release-commands:end -->
 
 The Android build lets KSP inspect Kotlin/Java declarations, scans C++ markers,
 merges both environments into one module API, regenerates `index.d.ts`, and

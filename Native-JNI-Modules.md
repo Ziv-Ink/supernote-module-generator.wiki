@@ -26,7 +26,7 @@ the same generated module package.
 Create both starters at once:
 
 ```bash
-supernote-module add document \
+sn-module-gen add document \
   --starter cpp \
   --starter kotlin \
   --yes
@@ -96,20 +96,20 @@ fun internalJvmPage(page: Int): Int = page + 3
 Regenerate and build the feature:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
-V4 writes a typed C++ facade below:
+The generator writes a typed C++ facade below:
 
 ```text
-android/.supernote-module/v4-runtime/include/supernote/<feature-id>/internal.hpp
+android/.supernote-module/runtime/include/supernote/<feature-id>/internal.hpp
 ```
 
 Find the exact generated header for the feature:
 
 ```bash
-find android/.supernote-module/v4-runtime/include/supernote \
+find android/.supernote-module/runtime/include/supernote \
   -name internal.hpp -print
 ```
 
@@ -235,7 +235,7 @@ const auto value =
     supernote::internal::DocumentFeature::JvmIndexService::rebuild(page);
 ```
 
-V4 constructs the service lazily and reuses it for that feature session. It has
+The generator constructs the service lazily and reuses it for that feature session. It has
 no JavaScript factory. The generator does not add a mutex, so synchronize
 mutable service state when calls may overlap.
 
@@ -322,13 +322,13 @@ arbitrary handwritten methods. A handwritten bridge must therefore be tested
 for both first load and same-process reload, and should not be presented as a
 reload-safe generated capability.
 
-For current V4, prefer independent exports from each environment. When one
+For the current generator, prefer independent exports from each environment. When one
 environment must orchestrate the other, the supported generated direction is
 native C++ calling a marked Kotlin or Java declaration.
 
 ## Values that can cross the generated boundary
 
-Generated public and internal routes use the same closed V4 type system:
+Generated public and internal routes use the same closed type system:
 
 | Meaning | C++ | Kotlin/Java |
 | --- | --- | --- |
@@ -347,8 +347,9 @@ Generated public and internal routes use the same closed V4 type system:
 
 Declared copied values, enums, arrays, and nullable compositions can cross a
 generated C++/JVM internal route when both families provide the same logical
-schema. Native reference objects cannot cross that family boundary in current
-V4: C++ objects route only to C++, and Kotlin/Java objects remain on the JVM.
+schema. Native reference objects cannot cross that family boundary in the
+current generator: C++ objects route only to C++, and Kotlin/Java objects
+remain on the JVM.
 Cross-family object proxies are deferred without changing the public JS/TS type
 model. Maps, arbitrary JavaScript objects, mixed arrays, and callbacks remain
 unsupported.
@@ -356,7 +357,7 @@ unsupported.
 Strings use UTF-8 when crossing native/JNI boundaries. Bytes are copied as raw
 8-bit patterns, so Java's signed `byte` spelling does not change the data.
 
-## What V4 handles for you
+## What the generator handles for you
 
 For marked declarations, generation handles:
 
@@ -379,8 +380,8 @@ declarations.
 After changing either language:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
 Check three things before testing the plugin:

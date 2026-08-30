@@ -1,6 +1,6 @@
 # Native Objects and Values
 
-V4 has two deliberately different ways to move structured data through the
+The generator has two deliberately different ways to move structured data through the
 JavaScript boundary:
 
 - a **native object** is a persistent reference to the original C++, Kotlin, or
@@ -48,7 +48,7 @@ live instance in one runtime and active feature generation returns the same
 wrapper, so `a === b`. C++ wrappers own `std::shared_ptr<T>` state; JVM wrappers
 hold managed JNI references and compare identity with `IsSameObject`.
 
-Current V4 object routes are same-family:
+The current generator object routes are same-family:
 
 - C++ objects may be passed to C++ declarations; and
 - Kotlin and Java objects may be passed within the JVM family.
@@ -112,7 +112,7 @@ A nullable field is still required; it may contain `null`, but it may not be
 missing or `undefined`. In TypeScript, a nullable position is spelled
 `T | null`.
 
-V4 deliberately rejects arbitrary JavaScript/JSON trees, `any`, callbacks,
+The generator deliberately rejects arbitrary JavaScript/JSON trees, `any`, callbacks,
 functions, `Map`, `Set`, `Date`, symbols, mixed or sparse arrays, tuples,
 general unions, numeric native handles, raw pointers, unsigned integers, and
 recursive by-value schemas.

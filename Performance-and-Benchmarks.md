@@ -6,8 +6,9 @@ The practical rule is simple:
 > one batch. This matters most when C++ would otherwise call Kotlin or Java
 > once for every item.
 
-Large strings and byte arrays cost more because V4 copies them. Work that can
-wait or take noticeable time should be async so it does not block JavaScript.
+Large strings and byte arrays cost more because the generated boundary copies
+them. Work that can wait or take noticeable time should be async so it does not
+block JavaScript.
 
 ## What should I choose?
 
@@ -26,11 +27,16 @@ wait or take noticeable time should be async so it does not block JavaScript.
 Choose the language that fits the work first. A tiny bridge difference matters
 less than using the right Android API, library, data owner, or threading model.
 
-## Results at a glance
+## Historical results at a glance
+
+`sn-module-gen` 0.1.0 does not claim a new public benchmark run. The
+measurements below are retained pre-public V1/V2 development evidence from the
+same underlying implementation lineage. They are useful for scale and
+boundary-design guidance, but they are not fresh 0.1.0 measurements.
 
 These are rounded results from the earlier V2 benchmark fixtures on one
 physical Supernote Nomad. They remain useful scale guidance for inherited
-scalar/copy routes, but they are not a claim that every V4 object or composite
+scalar/copy routes, but they are not a claim that every current object or composite
 route has the same measured cost.
 
 | Test | Measured result | What it tells you |
@@ -123,9 +129,9 @@ This does not mean you should avoid Kotlin strings. If Kotlin owns the text and
 does the useful work, leave it there and return the result instead of sending
 the same text back and forth.
 
-V4 bytes deliberately use copied ownership. The benchmark copied the visible
-`Uint8Array` into the implementation, returned it, and verified a newly owned
-JavaScript array:
+The current byte boundary deliberately uses copied ownership. The historical
+benchmark copied the visible `Uint8Array` into the implementation, returned
+it, and verified a newly owned JavaScript array:
 
 | Visible bytes | C++ round trip | Kotlin round trip |
 | ---: | ---: | ---: |

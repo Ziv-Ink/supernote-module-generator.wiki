@@ -2,7 +2,8 @@
 
 Supernote Module Generator adds C, C++, Kotlin, and Java functionality to an existing Supernote plugin and makes it available to JavaScript or TypeScript.
 
-This Wiki describes the V4 generator and object model.
+This Wiki describes `sn-module-gen` 0.1.0, its generated runtime, and its
+object/value model.
 
 This Wiki assumes that you have already read the [official Supernote plugin documentation](https://docs.supernote.com/) and have an existing plugin project that you want to add a module to.
 
@@ -49,7 +50,7 @@ You create one feature and use the language that makes sense for each part of th
 | Low-level file, data, or native processing | C or C++ |
 | Native processing that also needs Android services | Both |
 
-This only controls which example files `supernote-module add` creates. It is not a permanent backend choice.
+This only controls which example files `sn-module-gen add` creates. It is not a permanent backend choice.
 
 Start with the language you need now and add the other environment later if the feature grows.
 
@@ -133,7 +134,7 @@ wrapper references the original implementation instance, repeated exposure has
 stable identity in its active runtime generation, and only the members you mark
 are visible to JavaScript.
 
-V4 also supports native objects as parameters and results, returned-only
+The generator also supports native objects as parameters and results, returned-only
 objects, live marked fields, typed arrays, nullability, string enums, and
 declared copied value objects. Read [Native Objects and Values](Native-Objects-and-Values)
 for the complete boundary and inspection model.
@@ -189,7 +190,7 @@ The generator does **not**:
 For the exact behavior supported by your installed version, use:
 
 ```bash
-supernote-module --version
-supernote-module --help
-supernote-module help add
+sn-module-gen --version
+sn-module-gen --help
+sn-module-gen help add
 ```

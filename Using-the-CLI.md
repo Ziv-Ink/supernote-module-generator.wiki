@@ -1,6 +1,6 @@
 # Using the CLI
 
-`supernote-module` works as both a guided terminal application and a normal
+`sn-module-gen` works as both a guided terminal application and a normal
 scriptable command. Run it from the root of an existing Supernote plugin.
 
 The CLI calls each independently managed module package a **feature**. That
@@ -14,7 +14,7 @@ or both.
 Run the command without a subcommand:
 
 ```bash
-supernote-module
+sn-module-gen
 ```
 
 This opens:
@@ -36,14 +36,14 @@ This is the easiest way to discover the tool and select an existing feature.
 Provide the action and, if useful, a feature name:
 
 ```bash
-supernote-module add
-supernote-module add document
-supernote-module update
-supernote-module validate document
+sn-module-gen add
+sn-module-gen add document
+sn-module-gen update
+sn-module-gen validate document
 ```
 
 When standard input and output are connected to a terminal, the CLI asks for
-missing decisions. Running `supernote-module add document` still gives you the
+missing decisions. Running `sn-module-gen add document` still gives you the
 starter, naming, package-manager, and installation prompts; it only skips the
 main menu and package-name question.
 
@@ -53,9 +53,9 @@ For a script or CI job, provide every required decision or use `--yes` where
 the command has documented safe defaults:
 
 ```bash
-supernote-module add document --starter cpp --yes --plain
-supernote-module update document --yes --plain
-supernote-module validate document --build --json
+sn-module-gen add document --starter cpp --yes --plain
+sn-module-gen update document --yes --plain
+sn-module-gen validate document --build --json
 ```
 
 `--yes` does not mean “say yes to everything.” It accepts only that command's
@@ -94,19 +94,22 @@ to move backward or cancel.
 The installed help is the authority for the version you actually have:
 
 ```bash
-supernote-module --version
-supernote-module --help
-supernote-module help add
-supernote-module help update
-supernote-module help validate
-supernote-module help remove
-supernote-module help doctor
+sn-module-gen --version
+sn-module-gen --help
+sn-module-gen help add
+sn-module-gen help update
+sn-module-gen help validate
+sn-module-gen help check
+sn-module-gen help repair
+sn-module-gen help remove
+sn-module-gen help template
+sn-module-gen help doctor
 ```
 
 The option form also works:
 
 ```bash
-supernote-module add --help
+sn-module-gen add --help
 ```
 
 ## Commands
@@ -116,7 +119,10 @@ supernote-module add --help
 | `add` | Creates and links one local feature |
 | `update` | Regenerates owned files while preserving implementation source |
 | `validate` | Checks one or all features and can run the Android build |
+| `check` | Compares all generated state with the semantic source of truth |
+| `repair` | Previews or applies one complete canonical generation plan |
 | `remove` | Permanently removes one or all managed features |
+| `template` | Reports or synchronizes official-template launch scripts |
 | `doctor` | Checks the plugin and development environment |
 | `help` | Shows command help |
 
@@ -128,16 +134,16 @@ run from a valid plugin root.
 ### Usage
 
 ```bash
-supernote-module add [PACKAGE] [options]
+sn-module-gen add [PACKAGE] [options]
 ```
 
-The important V4 choice is which environment to scaffold, not a permanent
+The important choice is which environment to scaffold, not a permanent
 backend:
 
 ```bash
-supernote-module add document --starter cpp
-supernote-module add document --starter kotlin
-supernote-module add document --starter cpp --starter kotlin
+sn-module-gen add document --starter cpp
+sn-module-gen add document --starter kotlin
+sn-module-gen add document --starter cpp --starter kotlin
 ```
 
 - `cpp` creates a C++ example. C23 files can be added under the same native
@@ -224,7 +230,7 @@ yarn install
 ### A complete automated Add
 
 ```bash
-supernote-module add @acme/document \
+sn-module-gen add @acme/document \
   --starter cpp --starter kotlin \
   --javascript-name Document \
   --android-namespace com.acme.document \
@@ -238,16 +244,16 @@ supernote-module add @acme/document \
 ### Usage
 
 ```bash
-supernote-module update [FEATURE] [options]
+sn-module-gen update [FEATURE] [options]
 ```
 
 Update refreshes generated files for one feature while preserving its C/C++
 and Kotlin/Java implementation roots.
 
 ```bash
-supernote-module update document
-supernote-module update document --build
-supernote-module update document --yes --plain
+sn-module-gen update document
+sn-module-gen update document --build
+sn-module-gen update document --yes --plain
 ```
 
 Before changing anything, the interactive command shows what it will replace,
@@ -257,10 +263,21 @@ defaults to Yes.
 Options:
 
 ```text
+--all
+--dry-run
+--diff
 --package-manager <npm|yarn>
 --skip-install
 --build
 --yes
+```
+
+`--all` selects the complete managed project. `--dry-run` computes the full
+affected closure without writing, and `--diff` includes the owned-content diff
+in that preview:
+
+```bash
+sn-module-gen update --all --dry-run --diff
 ```
 
 Dependency installation runs only when package metadata or the local link needs
@@ -270,8 +287,8 @@ After changing marked declarations, include the Android generation/build path
 before trusting `index.d.ts`:
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build
+sn-module-gen update document --yes
+sn-module-gen validate document --build
 ```
 
 ## Validate
@@ -279,23 +296,23 @@ supernote-module validate document --build
 ### Usage
 
 ```bash
-supernote-module validate [FEATURE] [options]
-supernote-module validate --all [options]
+sn-module-gen validate [FEATURE] [options]
+sn-module-gen validate --all [options]
 ```
 
 A normal validation checks structure, ownership metadata, local package links,
 and shared-runtime integration:
 
 ```bash
-supernote-module validate document
-supernote-module validate --all
+sn-module-gen validate document
+sn-module-gen validate --all
 ```
 
 Add `--build` when you need the Kotlin, KSP, CMake, NDK, JNI, and TypeScript
 generation path to run:
 
 ```bash
-supernote-module validate document --build --verbose
+sn-module-gen validate document --build --verbose
 ```
 
 Interactive validation asks whether to build and defaults to No. `--all`
@@ -305,13 +322,66 @@ A successful build proves that generation and compilation worked in that
 environment. It does not prove execution in a particular PluginHost or
 firmware.
 
+## Check
+
+```bash
+sn-module-gen check
+sn-module-gen check --build
+```
+
+Check is the authoritative read-only comparison of semantic inputs, the
+integrity manifest, plugin wiring, and every generator-owned artifact. Use it
+when you need to know whether the project is already canonical. `--build` adds
+the Android compilation path after integrity and syntax checks pass.
+
+The `--build-hook` and `--jvm-manifest-root` forms belong to generated Gradle
+integration. Normal project and CI use should call `sn-module-gen check`.
+
+## Repair
+
+Repair previews one complete canonical transaction by default:
+
+```bash
+sn-module-gen repair --dry-run
+sn-module-gen repair --dry-run --diff
+```
+
+Apply that plan only with an explicit `--yes`:
+
+```bash
+sn-module-gen repair --yes
+```
+
+Repair lists both requested and transitively affected targets. It never
+changes user-owned C/C++, Kotlin, or Java source. A successful repair followed
+by `sn-module-gen check` should be a true no-op.
+
+## Template
+
+Template status is read-only:
+
+```bash
+sn-module-gen template status
+```
+
+Synchronization previews by default and applies only with `--yes`:
+
+```bash
+sn-module-gen template sync --dry-run
+sn-module-gen template sync --yes
+```
+
+Sync accepts only a recognized official-template baseline and refuses unknown
+drift. It changes the versioned Bash and PowerShell launch capability, not
+arbitrary project scripts.
+
 ## Remove
 
 ### Usage
 
 ```bash
-supernote-module remove [FEATURE] [options]
-supernote-module remove --all [options]
+sn-module-gen remove [FEATURE] [options]
+sn-module-gen remove --all [options]
 ```
 
 Remove is intentionally harder to trigger than Add or Update.
@@ -319,29 +389,29 @@ Remove is intentionally harder to trigger than Add or Update.
 Interactive removal of one feature requires typing its exact package name:
 
 ```bash
-supernote-module remove document
+sn-module-gen remove document
 ```
 
 Removing every managed feature requires the exact phrase `REMOVE ALL`:
 
 ```bash
-supernote-module remove --all
+sn-module-gen remove --all
 ```
 
 For automation, the target must already be unambiguous:
 
 ```bash
-supernote-module remove document --yes --plain
-supernote-module remove --all --yes --plain
+sn-module-gen remove document --yes --plain
+sn-module-gen remove --all --yes --plain
 ```
 
-`supernote-module remove --yes` without a feature or `--all` is rejected.
+`sn-module-gen remove --yes` without a feature or `--all` is rejected.
 
 Build output is preserved by default, including when `--yes` is present. To
 remove the three documented build directories too, opt in separately:
 
 ```bash
-supernote-module remove document --delete-build-files --yes
+sn-module-gen remove document --delete-build-files --yes
 ```
 
 That option targets exactly:
@@ -363,19 +433,22 @@ hand.
 ## Doctor
 
 ```bash
-supernote-module doctor
-supernote-module doctor --verbose
-supernote-module doctor --json
+sn-module-gen doctor
+sn-module-gen doctor --verbose
+sn-module-gen doctor --json
+sn-module-gen doctor --build --json
 ```
 
 Doctor checks the JavaScript, Android, Kotlin/KSP, C23/C++23, NDK, CMake,
-Gradle, and JSI requirements used by V4's plugin-level runtime.
+Gradle, and JSI requirements used by the generator's plugin-level runtime.
 
 It deliberately has no Native/JNI/JSI selector. JSI and JNI are generated
 routes, while the developer chooses the native environment, the JVM
 environment, or both inside one module.
 
 Doctor does not use ADB and cannot certify target-device runtime behavior.
+`--build` adds the authoritative read-only state check and the complete
+Gradle/KSP/Kotlin/CMake/JNI/JSI build probe.
 
 ## Output modes
 
@@ -411,42 +484,49 @@ reported recovery instructions before starting another manual repair.
 ### Explore everything interactively
 
 ```bash
-supernote-module
+sn-module-gen
 ```
 
 ### Add a C++ feature with normal defaults
 
 ```bash
-supernote-module add local-math --starter cpp --yes
+sn-module-gen add local-math --starter cpp --yes
 ```
 
 ### Add Kotlin now and C++ too
 
 ```bash
-supernote-module add document --starter kotlin --starter cpp --yes
+sn-module-gen add document --starter kotlin --starter cpp --yes
 ```
 
 ### Generate without running npm or Yarn yet
 
 ```bash
-supernote-module add document --starter kotlin --skip-install --yes
+sn-module-gen add document --starter kotlin --skip-install --yes
 ```
 
 ### Regenerate and compile after changing markers
 
 ```bash
-supernote-module update document --yes
-supernote-module validate document --build --verbose
+sn-module-gen update document --yes
+sn-module-gen validate document --build --verbose
 ```
 
 ### Check every managed feature in CI
 
 ```bash
-supernote-module validate --all --json
+sn-module-gen validate --all --json
+```
+
+### Prove generated state is canonical
+
+```bash
+sn-module-gen check --json
+sn-module-gen repair --dry-run --diff
 ```
 
 ### See the complete failing Android command
 
 ```bash
-supernote-module validate document --build --verbose
+sn-module-gen validate document --build --verbose
 ```

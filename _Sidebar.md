@@ -23,6 +23,8 @@
 
 ---
 
+[Install `sn-module-gen` 0.1.0](https://pypi.org/project/sn-module-gen/)
+
 [Source repository](https://github.com/Ziv-Ink/supernote-module-generator)
 
 [Official Supernote documentation](https://docs.supernote.com/)
