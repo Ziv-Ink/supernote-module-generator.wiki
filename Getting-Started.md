@@ -100,8 +100,9 @@ This includes Java, Gradle, the Android SDK, Kotlin/KSP, CMake, the NDK, C23,
 C++23, and the local JSI build inputs.
 
 Doctor checks the complete toolchain because one module can use the native
-environment, the JVM environment, or both. It does not use ADB and cannot prove
-that PluginHost on a target device will load and run the result.
+environment, the JVM environment, or both. Doctor selects an ADB executable and
+runs `adb version` as an advisory host-tool probe. It does not connect to a device
+or certify PluginHost or tablet behavior.
 
 Java 17 is the recommended Gradle JVM. The generator accepts Java 17 through 23; Java 17
 and Java 21 were exercised in the platform builds. If several JDKs are

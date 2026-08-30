@@ -446,7 +446,8 @@ It deliberately has no Native/JNI/JSI selector. JSI and JNI are generated
 routes, while the developer chooses the native environment, the JVM
 environment, or both inside one module.
 
-Doctor does not use ADB and cannot certify target-device runtime behavior.
+Doctor selects an ADB executable and runs `adb version` as an advisory host-tool
+probe. It does not connect to a device or certify PluginHost or tablet behavior.
 `--build` adds the authoritative read-only state check and the complete
 Gradle/KSP/Kotlin/CMake/JNI/JSI build probe.
 

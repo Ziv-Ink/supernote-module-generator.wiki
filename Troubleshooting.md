@@ -86,7 +86,8 @@ generated build output. Gradle, CMake, NDK, Android, and JavaScript caches often
 contain absolute paths from the old machine. Do not copy
 `android/local.properties` unless its SDK path is valid on the new machine.
 
-Doctor does not use ADB and cannot prove that a plugin will load on the tablet.
+Doctor selects an ADB executable and runs `adb version` as an advisory host-tool
+probe. It does not connect to a device or certify PluginHost or tablet behavior.
 
 ## Gradle is using the wrong Java version
 
