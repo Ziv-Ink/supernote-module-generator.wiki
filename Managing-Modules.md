@@ -355,7 +355,7 @@ as a generator capability and test it there.
 
 ## Earlier experimental projects
 
-The public 0.1.0 generator does not migrate or reinterpret pre-public V1, V2,
+The public 0.1.1 generator does not migrate or reinterpret pre-public V1, V2,
 V3, or V4 projects. Recognized legacy, mixed-generation, malformed, and
 unmanifested generated layouts are rejected before mutation. Start with a
 clean plugin and move only reviewed user-owned implementation source

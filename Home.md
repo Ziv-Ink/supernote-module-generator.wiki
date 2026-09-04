@@ -2,7 +2,7 @@
 
 Supernote Module Generator adds C, C++, Kotlin, and Java functionality to an existing Supernote plugin and makes it available to JavaScript or TypeScript.
 
-This Wiki describes `sn-module-gen` 0.1.0, its generated runtime, and its
+This Wiki describes `sn-module-gen` 0.1.1, its generated runtime, and its
 object/value model.
 
 This Wiki assumes that you have already read the [official Supernote plugin documentation](https://docs.supernote.com/) and have an existing plugin project that you want to add a module to.

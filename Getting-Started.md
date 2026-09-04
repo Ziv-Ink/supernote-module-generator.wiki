@@ -29,7 +29,7 @@ generator's changes.
 You do not need a perfectly clean repository. You just need a safe way to
 review and recover your own work.
 
-The public 0.1.0 generator intentionally does not migrate pre-public V1 through
+The public 0.1.1 generator intentionally does not migrate pre-public V1 through
 V4 generated layouts. Begin with a clean plugin and move only reviewed
 user-owned C/C++, Kotlin, or Java implementation source into the new feature.
 
@@ -55,7 +55,7 @@ Confirm that the command is available:
 sn-module-gen --version
 ```
 
-That should report `sn-module-gen 0.1.0` for the first public release.
+That should report `sn-module-gen 0.1.1` for the current public release.
 
 If the package installs but the command is not found, see
 [Troubleshooting](Troubleshooting#sn-module-gen-is-not-found).

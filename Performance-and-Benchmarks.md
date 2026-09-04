@@ -29,10 +29,10 @@ less than using the right Android API, library, data owner, or threading model.
 
 ## Historical results at a glance
 
-`sn-module-gen` 0.1.0 does not claim a new public benchmark run. The
+`sn-module-gen` 0.1.1 does not claim a new public benchmark run. The
 measurements below are retained pre-public V1/V2 development evidence from the
 same underlying implementation lineage. They are useful for scale and
-boundary-design guidance, but they are not fresh 0.1.0 measurements.
+boundary-design guidance, but they are not fresh 0.1.1 measurements.
 
 These are rounded results from the earlier V2 benchmark fixtures on one
 physical Supernote Nomad. They remain useful scale guidance for inherited
