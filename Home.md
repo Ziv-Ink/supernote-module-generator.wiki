@@ -2,7 +2,7 @@
 
 Supernote Module Generator adds C, C++, Kotlin, and Java functionality to an existing Supernote plugin and makes it available to JavaScript or TypeScript.
 
-This Wiki describes `sn-module-gen` 0.1.1, its generated runtime, and its
+This Wiki describes `sn-module-gen` 0.1.3, its generated runtime, and its
 object/value model.
 
 This Wiki assumes that you have already read the [official Supernote plugin documentation](https://docs.supernote.com/) and have an existing plugin project that you want to add a module to.
@@ -25,7 +25,10 @@ The generator adds this folder inside your existing plugin. It is not another pl
 
 You can think of it as a wrapper that gives the JavaScript runtime the information and connections it needs to interact with code written in another language.
 
-The CLI calls this package a **feature** because it can be added, updated, validated, and removed on its own. In this Wiki, “module” and “feature” mean the same thing.
+The CLI calls this package a **feature**. In this Wiki, “module” and “feature”
+mean the same thing. Add scaffolds one new package; plain Update and Validate
+always operate on the complete project. Removal is an author action, not a
+generator command.
 
 A module contains:
 
@@ -173,6 +176,25 @@ The generator does **not**:
 - make your own implementation thread-safe;
 - expose unmarked code automatically; or
 - prove that a local build will run on every PluginHost or firmware version.
+
+## Author once, consume packaged output
+
+Authors own source, `package.json`, lockfiles, dependency installation and app
+builds. Add scaffolds a package and prints an install suggestion for you to run
+with your chosen npm/Yarn workflow. It does not run a package manager. Plain
+Update generates every local module's `.supernote-generated/` payload and the
+shared generated runtime. Validate is project-wide and read-only, apart from
+bounded compiler/KSP build scratch. Neither command builds the app.
+
+Publishers package completed output with ordinary npm/Yarn tooling. Consumers
+install copied module packages and a compatible `@supernote/runtime` as direct
+dependencies; they do not run the generator or KSP. Modern Yarn must use
+`nodeLinker: node-modules`. External linked author sources and Yarn Plug'n'Play
+are unsupported. See [Managing Modules](Managing-Modules).
+
+The [0.1.3 release notes](https://github.com/Ziv-Ink/supernote-module-generator/blob/38b6856e9a691db2112cc2de6fec9fb43c13ea60/maintainers/release-notes-v0.1.3.md)
+distinguish dated implementation evidence from release-artifact qualification.
+One documented Nomad invocation is not a broad lifecycle or firmware guarantee.
 
 ## Where to start
 

@@ -18,12 +18,13 @@
 ## Use the generator
 
 - [Using the CLI](Using-the-CLI)
-- [Managing Modules](Managing-Modules)
+- [Authoring and package consumption](Managing-Modules)
+- [Copied npm/Yarn packages](Managing-Modules#consume-copied-module-packages)
 - [Troubleshooting](Troubleshooting)
 
 ---
 
-[Install `sn-module-gen` 0.1.1](https://pypi.org/project/sn-module-gen/)
+[Install `sn-module-gen` 0.1.3](https://pypi.org/project/sn-module-gen/0.1.3/)
 
 [Source repository](https://github.com/Ziv-Ink/supernote-module-generator)
 

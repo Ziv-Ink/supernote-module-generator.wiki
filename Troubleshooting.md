@@ -15,25 +15,20 @@ From the plugin root, run:
 ```bash
 sn-module-gen --version
 sn-module-gen doctor --verbose
-sn-module-gen check
-sn-module-gen validate --all --verbose
+sn-module-gen validate --verbose
 ```
 
 If you recently changed a marker, type, constructor, or source file, regenerate
-the feature too:
+the complete project too:
 
 ```bash
-sn-module-gen update document --yes
-sn-module-gen validate document --build --verbose
+sn-module-gen update --yes
+sn-module-gen validate --verbose
 ```
 
-Replace `document` with the feature's package name.
-
-If Check reports drift, preview the complete canonical repair before writing:
-
-```bash
-sn-module-gen repair --dry-run --diff
-```
+There is no selective update, preview or repair command. Update overwrites all
+generated output; keep durable changes in authored source. App compilation and
+package installation are separate author actions, not validation options.
 
 For scripts and CI, add `--json` and use the command's exit code. Do not parse
 the wording of human-readable output.
@@ -62,12 +57,17 @@ android/
 ```
 
 The generator intentionally does not search parent directories. This keeps an
-`add`, `update`, or `remove` command from changing the wrong plugin.
+`add` or `update` command from changing the wrong plugin.
 
 ## Doctor cannot find Android tools
 
-If Android Studio builds but Doctor cannot find the SDK, export the SDK path in
-the same terminal:
+Doctor in 0.1.3 checks generator-relevant setup, not the entire Android app or
+device toolchain. Read its actual failed check before changing tools. Publisher
+JVM analysis needs its selected Java/Gradle/Kotlin/KSP inputs; Node resolution
+and CMake/C23/C++23 checks cover the relevant host paths.
+
+For a separate Android build that cannot find the SDK, configure the SDK path in
+that build's terminal, for example:
 
 ```bash
 # Linux
@@ -77,22 +77,22 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 ```
 
-Doctor also checks Java, Gradle, Kotlin/KSP, C23/C++23, the NDK, CMake, Node,
-the package manager, and JSI inputs. Read the first failed check instead of
-changing several tool versions at once.
+The generated Android CMake default is 3.24.4. Host-native qualification's
+PyPI CMake 3.24.3 pin does not change that SDK selection.
 
 After moving a project from macOS to Linux, rebuild local dependencies and
 generated build output. Gradle, CMake, NDK, Android, and JavaScript caches often
 contain absolute paths from the old machine. Do not copy
 `android/local.properties` unless its SDK path is valid on the new machine.
 
-Doctor selects an ADB executable and runs `adb version` as an advisory host-tool
-probe. It does not connect to a device or certify PluginHost or tablet behavior.
+Doctor does not access ADB/device state or certify PluginHost execution. Keep
+tablet diagnostics separate from generator validation.
 
 ## Gradle is using the wrong Java version
 
-Java 17 is the recommended Gradle JVM. The generator accepts Java 17 through 23. Java 11
-is too old, and Java 24 or newer is outside the supported range.
+Java 17 is the documented baseline for publisher Gradle/KSP analysis. Select the
+JVM required by your separate app build explicitly; a successful IDE build does
+not identify the JVM used by a different shell or standalone analyzer.
 
 Check the Java selected by your shell and by Gradle. On Linux or macOS:
 
@@ -129,15 +129,9 @@ Use `--starter kotlin` for a Kotlin example, or repeat `--starter` to create
 both. Starter choices only scaffold files; they do not turn the feature into a
 permanent C++ or JVM backend.
 
-If both `package-lock.json` and `yarn.lock` exist, clean up the plugin's package
-manager state or choose explicitly:
-
-```bash
-sn-module-gen add document \
-  --starter kotlin \
-  --package-manager npm \
-  --yes
-```
+The generator does not choose or run a package manager. If both lockfiles exist,
+resolve your author-owned npm/Yarn workflow deliberately. Add only prints an
+installation suggestion; it does not update either lockfile.
 
 ## A feature call says `is not installed in the Supernote generated runtime`
 
@@ -158,10 +152,11 @@ with an arbitrary delayed `require()`.
 If an ordinary component or event call still fails, run:
 
 ```bash
-sn-module-gen validate document --build --verbose
+sn-module-gen validate --verbose
 ```
 
-Then collect the feature name and nearby `SupernoteModuleRuntime`, `ReactNativeJS`,
+Build/package with your app's own tools and verify the installed payload. Then
+collect the feature name and nearby `SupernoteModuleRuntime`, `ReactNativeJS`,
 and native-loading lines from `adb logcat`.
 
 ## JavaScript cannot find the feature package
@@ -169,13 +164,19 @@ and native-loading lines from `adb logcat`.
 Validate the feature first:
 
 ```bash
-sn-module-gen validate document --verbose
+sn-module-gen validate --verbose
 ```
 
-Validation checks that the feature is linked from the plugin's `package.json`
-and installed in `node_modules`. If installation was skipped or dependencies
-were removed, run the plugin's normal package-manager install and validate
-again.
+Validation checks declared direct module dependencies and their installed
+package identity/content. Add does not install them. Run your chosen package
+manager yourself and validate again. A separate consumer needs copied module
+packages plus a direct compatible `@supernote/runtime` dependency; it does not
+run the generator or KSP.
+
+Do not use external linked author-source directories or Yarn Plug'n'Play.
+Modern Yarn must use `nodeLinker: node-modules`. If a payload hash is stale,
+regenerate and repack at the publisher, then reinstall the corrected package.
+Do not edit the manifest to bless changed installed bytes.
 
 Import the generated npm package name, not the source directory or Android
 namespace. You can find that name in:
@@ -202,7 +203,7 @@ fun pageCount(): Double
 Then regenerate:
 
 ```bash
-sn-module-gen update document --yes
+sn-module-gen update --yes
 ```
 
 `SupernotePluginInternal` is deliberately absent from TypeScript. It creates a
@@ -370,19 +371,9 @@ recommended responses for each stable code, and internal C++
 ## Gradle succeeds but the packaged plugin is stale
 
 Do not use a packaging script's exit code as the only build check. Run the
-strict Android target first:
-
-```bash
-./android/gradlew -p android :app:buildCustomApkDebug --no-daemon
-bash buildPlugin.sh
-```
-
-On Windows PowerShell:
-
-```powershell
-.\android\gradlew.bat -p android :app:buildCustomApkDebug --no-daemon
-powershell -ExecutionPolicy Bypass -File .\buildPlugin.ps1
-```
+strict build target documented by your actual plugin template, then its package
+command. These app scripts are separate products; the generator neither updates
+nor qualifies them. Do not weaken execution policy to bypass a script failure.
 
 The Android native build uses Android NDK Clang. It does not require MSVC or
 GCC. If CMake reports path-length or intermediate-file failures on Windows,
@@ -470,7 +461,9 @@ Use the plugin template scripts according to what they actually do:
   or reinstall changed native code;
 - `npm run run` launches or reopens the installed plugin;
 - `npm run diagnostics` preserves evidence without resetting the process; and
-- `npm run recover` resets PluginHost state when isolation is required.
+- `npm run recover`, where supplied by the template, can clear PluginHost data
+  and installed plugins. It is not ordinary generator recovery or a routine
+  diagnostic step; preserve evidence and obtain permission before using it.
 
 Always collect diagnostics before recovery. A fresh-process pass cannot replace
 a same-process reload result.
@@ -478,10 +471,14 @@ a same-process reload result.
 ## Closing the plugin did not cancel its work
 
 `PluginManager.closePluginView()` can hide the plugin UI without destroying
-its JavaScript runtime or Supernote feature session. On the tested PluginHost,
+its JavaScript runtime or Supernote feature session. In the historical test,
 closing the view returned to Notes but kept the PluginHost process and mounted
 JavaScript state alive. Accepted native work continued, queued Promise
 callbacks ran, and reopening showed the existing plugin state.
+
+That is historical behavior, not a new 0.1.3 lifecycle qualification. The bounded
+0.1.3 device record proves one native return; a close/reopen display without a
+second native marker does not prove a second invocation or teardown.
 
 Do not treat closing the view as a guaranteed:
 
@@ -504,20 +501,26 @@ behavior.
 
 That is expected. Edit files the feature owns, such as C/C++ and Kotlin/Java
 implementation source. Treat generated adapters, manifests, JSI/JNI bindings,
-runtime files, Gradle fragments, and TypeScript declarations as outputs.
+runtime files and TypeScript declarations beneath generated ownership as outputs.
+Author `CMakeLists.txt`, package metadata and app build scripts are not disposable
+generated files. See `.supernote-generated/README.md` for the package boundary.
 
 If generated output is wrong, change the marked source or generator. Do not
 maintain a private patch inside a generated file.
 
 See [Managing Modules](Managing-Modules) for the ownership rules.
 
-## A transaction was interrupted
+## Interrupted generation
 
-Do not delete `.supernote-module-transaction.json` or its staging directory.
-Run the next generator command or Doctor and follow the printed recovery step.
+Version 0.1.3 does not roll back to the previous generated tree. Completion
+checks detect partial output; fix the cause, keep authored source intact and run
+plain Update again, then Validate. Exit code `3` is not a promise of automatic
+transaction-journal recovery.
 
-Exit code `3` means the command made partial progress and recovery is required.
-Preserve the plugin and journal before attempting anything manually.
+An interrupted Add may report an authored-scaffold activation/staging problem.
+Inspect only the specific paths it reports and follow its instructions. Do not
+discard source blindly or treat device recovery as a generator repair. See
+[Managing Modules](Managing-Modules#interrupted-generation).
 
 ## When reporting a problem
 
@@ -529,7 +532,8 @@ Also say which level actually passed:
 | Result | What it proves |
 | --- | --- |
 | Generator tests | Source/model behavior on that computer |
-| Gradle, KSP, CMake, and NDK build | Discovery, generation, and compilation |
+| Publisher compiler/KSP analysis | Compiler-derived API and adapters |
+| Consumer Gradle/CMake/NDK build | Compilation of already-packaged bindings, not consumer generation |
 | TypeScript check | Generated public type surface |
 | Package inspection | The expected files reached the package |
 | Target-device first load | Initial PluginHost integration |

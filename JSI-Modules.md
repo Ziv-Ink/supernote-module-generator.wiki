@@ -28,6 +28,9 @@ You can add `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, and `.hpp` files below that
 native root. Update preserves the complete directory.
 
 The generated CMake build uses C23 for C files and C++23 for C++ files.
+Select new implementation files in the author-owned package `CMakeLists.txt`
+using `SUPERNOTE_MODULE_TARGET`. Recursive marker discovery does not imply
+recursive compilation. C23 includes `nullptr`; it is not a C++-only feature.
 
 ## What the generator handles
 
@@ -354,7 +357,8 @@ has been accepted rejects its Promise.
 
 Unexpected implementation exceptions are exposed as `SupernoteError` with code
 `IMPLEMENTATION_ERROR`. A broken generated/runtime invariant uses `INTERNAL`.
-The C++ exception class is diagnostic information, not a stable JavaScript API.
+Do not depend on the C++ exception class reaching JavaScript; use the stable
+error code, with the message as diagnostic text.
 
 Wrong JavaScript argument types throw `TypeError`, and invalid integer/range
 values throw `RangeError`, before an async operation is created.
@@ -376,15 +380,19 @@ the generated native-to-JVM internal caller pattern.
 After changing marked declarations:
 
 ```bash
-sn-module-gen update local-math --yes
-sn-module-gen validate local-math --build --verbose
+sn-module-gen update --yes
+sn-module-gen validate --verbose
 ```
 
 Then inspect:
 
 ```text
-local_modules/local-math/index.d.ts
+local_modules/local-math/.supernote-generated/index.d.ts
 ```
+
+Run the app build separately. Publishers generate/package bindings; consumers
+install copied modules and `@supernote/runtime` without running the generator
+or KSP. See [package consumption](Managing-Modules#consume-copied-module-packages).
 
 A local build is not the final JSI test. First load, BigInt, Promise completion,
 same-process reload, and teardown behavior must be exercised in the intended

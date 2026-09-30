@@ -232,18 +232,17 @@ should use `--json`, check the process exit code, and read the stable diagnostic
 code instead of parsing human-readable sentences:
 
 ```bash
-sn-module-gen check --json
-sn-module-gen repair --dry-run --json
-sn-module-gen validate --all --json
+sn-module-gen validate --json
+sn-module-gen update --yes --json
 ```
 
-The public JSON contract uses `schema_version` `"1.0"`. Diagnostic codes start
-with `SNMG_`. Representative families include input errors such as
-`SNMG_INPUT_INVALID`, generated-artifact errors beginning with
-`SNMG_ARTIFACT_`, and explicit states such as `SNMG_WIRING_INVALID`,
-`SNMG_DEPENDENCY_INVALID`, `SNMG_DEPENDENCY_LINK_MISSING`, `SNMG_BUILD_FAILED`,
-`SNMG_BUILD_MUTATED_SOURCE`, `SNMG_TEMPLATE_DRIFT`,
-`SNMG_TEMPLATE_MISSING`, and `SNMG_RESTART_REQUIRED`.
+The public CLI JSON contract uses `schema_version` `"1.0"`. This is separate
+from npm module/runtime protocol `2.0`. Diagnostic codes start with `SNMG_`.
+Read the reported code, phase, message and next action; do not infer an app-build
+or template-repair capability from an old diagnostic list. Validation reports
+stale, incomplete, incompatible or unsafe input without publishing generated
+output. Update overwrites generated output and can leave a partial result if
+interrupted; fix the cause and rerun it. It does not roll back to old output.
 
 Treat only documented codes and schema fields as stable. Debug-only details,
 subprocess wording, file ordering, and formatted terminal messages can change.
@@ -254,10 +253,11 @@ Include the error code and message, `sn-module-gen --version`, the smallest
 marked declaration that reproduces the problem, and the full output from:
 
 ```bash
-sn-module-gen validate <module-name> --build --verbose
+sn-module-gen validate --verbose
 ```
 
-For device-only failures, also include the Supernote model, firmware, whether
+Include separate author-owned build logs when compilation fails. For device-only
+failures, also include the Supernote model, firmware, whether
 it failed on the first load or a same-process reload, and the related
 `adb logcat` lines. See [Troubleshooting](Troubleshooting) for the complete
 diagnostic checklist.

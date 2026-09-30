@@ -375,13 +375,16 @@ Promise rejection.
 After changing annotations, constructors, parameter types, or return types:
 
 ```bash
-sn-module-gen update document --yes
-sn-module-gen validate document --build --verbose
+sn-module-gen update --yes
+sn-module-gen validate --verbose
 ```
 
-KSP reads what the Kotlin/Java compiler actually sees. Diagnostics point back
-to the source declaration that caused the problem.
+Update runs bounded publisher-side compiler/KSP analysis, which reads what the
+Kotlin/Java compiler sees. Diagnostics point back to the offending declaration.
+The emitted adapter is packaged beneath `.supernote-generated/android/jvm/`.
+Consumer app builds compile this packaged adapter without running KSP or the
+generator. Validate does not build the app; run that separate author-owned step.
 
-Inspect the regenerated `index.d.ts`, then test the feature in the intended
+Inspect `.supernote-generated/index.d.ts`, then test the feature in the intended
 PluginHost. A local Gradle build cannot prove classloader behavior, coroutine
 completion, BigInt support, or same-process reload on the target device.

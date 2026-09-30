@@ -93,31 +93,31 @@ import supernote.generated.annotations.SupernotePluginInternal
 fun internalJvmPage(page: Int): Int = page + 3
 ```
 
-Regenerate and build the feature:
+Regenerate the complete author project and validate it:
 
 ```bash
-sn-module-gen update document --yes
-sn-module-gen validate document --build --verbose
+sn-module-gen update --yes
+sn-module-gen validate --verbose
 ```
 
 The generator writes a typed C++ facade below:
 
 ```text
-android/.supernote-module/runtime/include/supernote/<feature-id>/internal.hpp
+local_modules/document/.supernote-generated/android/internal.hpp
 ```
 
 Find the exact generated header for the feature:
 
 ```bash
-find android/.supernote-module/runtime/include/supernote \
+find local_modules/document/.supernote-generated \
   -name internal.hpp -print
 ```
 
-Then include the real generated path and call the generated namespace. A
-generated feature may look like this:
+Then include the package-local generated header and use its actual namespace.
+The generated package CMake exposes the adapter include directory to the module:
 
 ```cpp
-#include <supernote/43cc23fa52b87b4c/internal.hpp>
+#include "internal.hpp"
 
 // @SupernotePluginExport
 std::int32_t rebuildFromJavaScript(std::int32_t page) {
@@ -125,8 +125,8 @@ std::int32_t rebuildFromJavaScript(std::int32_t page) {
 }
 ```
 
-Copy the include path and namespace from your generated header; the hash and
-feature name above are examples.
+Copy the namespace from your generated header; `DocumentFeature` above is an
+example. Run the app build separately after generation and validation.
 
 The call flow is:
 
@@ -148,8 +148,8 @@ For the overall device results and a shorter route-selection guide, read
 on the generated native-to-JVM boundary.
 
 One generated call per live UI event is not automatically a problem. In a
-debug plugin measured on one Supernote Nomad, a tiny call with two numbers took
-about:
+historical pre-public debug plugin measured on one Supernote Nomad, a tiny call
+with two numbers took about:
 
 ```text
 JavaScript -> JSI -> C++                 2.3 microseconds
@@ -277,10 +277,10 @@ threading, and teardown behavior.
 The current generator does not create this direction. There is no generated
 Kotlin-facing version of `internal.hpp`.
 
-It is technically possible to handwrite ordinary JNI because user `.c`, `.cc`,
-`.cpp`, and `.cxx` files are compiled into the plugin's shared generated native
-runtime library. The shape is the usual JVM native method and matching JNI
-entry point:
+It is technically possible to handwrite ordinary JNI. User `.c`, `.cc`, `.cpp`
+and `.cxx` files compile only when author CMake selects them, and the linker must
+retain the required symbols from module static archives. The shape is the usual
+JVM native method and matching JNI entry point:
 
 ```kotlin
 package com.example.document
@@ -380,13 +380,13 @@ declarations.
 After changing either language:
 
 ```bash
-sn-module-gen update document --yes
-sn-module-gen validate document --build --verbose
+sn-module-gen update --yes
+sn-module-gen validate --verbose
 ```
 
 Check three things before testing the plugin:
 
-1. `index.d.ts` contains only the intended JavaScript exports.
+1. `.supernote-generated/index.d.ts` contains only the intended JavaScript exports.
 2. The generated `internal.hpp` contains the expected hidden C++ calls.
 3. The plugin builds from fresh generated output.
 

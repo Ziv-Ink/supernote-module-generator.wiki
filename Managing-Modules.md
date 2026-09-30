@@ -1,362 +1,171 @@
 # Managing Modules
 
-This Wiki calls each local generated package a **module**. The CLI calls the
-same independently managed package a **feature**: it is the part you add,
-update, validate, and remove.
-
-A module has a native C/C++ environment, a Kotlin/Java JVM environment, or both.
-The plugin-wide runtime is shared, but each module remains independently
-manageable.
+In 0.1.3, you own the authored packages and the package-manager/build workflow.
+The generator owns disposable output. Each module can contain C/C++ and JVM
+source; all local modules are regenerated and validated together.
 
 ## Know which files are yours
 
-Your implementation normally lives below:
+An authored package normally contains:
 
 ```text
-local_modules/<package>/android/src/main/cpp/
-local_modules/<package>/android/src/main/java/
+local_modules/document/
+├── .supernote-module.json          authored identity metadata, scaffolded once
+├── package.json                   author-owned package metadata
+├── CMakeLists.txt                 author-owned native compilation choices
+├── android/src/main/cpp/          authored C/C++
+├── android/src/main/java/         authored Kotlin/Java
+└── .supernote-generated/          disposable generated output
+    ├── index.js
+    ├── index.d.ts
+    ├── README.md
+    ├── package-manifest.json
+    └── android/                  native/JVM adapters and package CMake
 ```
 
-These are user-owned source roots. Update preserves files you add there and
-starter files you intentionally change or delete.
+Only selected source families need to exist initially. Scoped packages retain
+their scope directory, for example `local_modules/@acme/document/`.
+Update does not rewrite authored metadata, `package.json`, lockfiles or author
+CMake. It also preserves intentionally modified or deleted starter source.
 
-The generator owns the surrounding connection code, including:
-
-- `.supernote-module.json`;
-- package entry points;
-- `index.d.ts`;
-- generated JSI and JNI adapters;
-- KSP manifests and adapter output;
-- generated CMake and Gradle integration;
-- feature/package README files; and
-- `android/.supernote-module/runtime/`.
-
-Do not put durable implementation logic in a generated adapter, declaration,
-manifest, build file, or runtime source. Put it in the C/C++ or Kotlin/Java
-source root and use a Supernote marker when the generator needs to know about
-it.
-
-The generated README inside a feature records the ownership boundary for the
-generator version that created it.
-
-## Before Update or Remove
-
-Update and Remove are transactional, but normal source-control habits still
-matter.
-
-Before a large change:
-
-```bash
-git status --short
-git diff
-```
-
-Then commit, stash, save a patch, or otherwise make sure you can identify your
-existing work.
-
-You do not need to erase unrelated changes before using the generator. Do not
-run a broad Git clean or reset merely to make the plugin look tidy.
+The author's shared generated analysis/runtime tree still lives at
+`android/.supernote-module/runtime/`. Do not confuse it with the module's
+package-local `.supernote-generated/` payload or the consumer's installed
+`@supernote/runtime` package. The consumer uses packaged inputs, not the
+publisher's shared working tree.
 
 ## A safe Update workflow
 
-After upgrading the generator or changing feature integration:
-
-```bash
-sn-module-gen update document
-```
-
-The interactive command shows what it will replace, preserve, and change in the
-parent plugin. Review that summary before accepting it.
-
-For automation:
-
-```bash
-sn-module-gen update document --yes --plain
-```
-
-After Update:
+Save or commit your own work before a large edit, then inspect the changes:
 
 ```bash
 git status --short
 git diff
-sn-module-gen validate document --build --verbose
+sn-module-gen update --yes
+sn-module-gen validate --verbose
 ```
 
-Inspect `index.d.ts` whenever the public API changed.
+Update always discovers every local module, runs bounded compiler/KSP analysis
+when needed, and rewrites generated files. It does not offer a selective or
+no-op/preview mode. Manual edits beneath generated ownership are overwritten.
+Inspect each package's `.supernote-generated/index.d.ts` after an API change.
 
-## Feature versions and plugin versions
-
-The feature package version and the complete plugin version are separate.
-
-The feature's `--package-version` value belongs to the generated local package.
-It does not control how PluginHost identifies an update to the complete
-`.snplg` plugin.
-
-Before packaging an installable plugin update, increase `versionCode` and
-`versionName` in the plugin root's `PluginConfig.json`, for example:
-
-```json
-{
-  "versionCode": "2",
-  "versionName": "0.0.2"
-}
-```
-
-`versionCode` is the installation/update version. `versionName` is the version
-shown to people. Reinstalling changed code with the same plugin ID and the same
-root plugin version may leave the previously installed bundle active. Running
-`sn-module-gen update` does not increase these root plugin values for you.
-
-## What Update preserves
-
-Update preserves the C/C++ and Kotlin/Java implementation roots, including:
-
-- functions and classes you wrote;
-- ordinary unmarked helpers;
-- marked public or internal declarations;
-- extra `.c`, `.cpp`, `.h`, `.hpp`, `.kt`, and `.java` files;
-- starter files you modified; and
-- starter files you intentionally removed.
-
-It regenerates the files that connect that implementation to the shared plugin
-runtime.
-
-## What Update does not do
-
-Update is not a source converter or feature-renaming command.
-
-It does not:
-
-- translate C++ into Kotlin or Kotlin into C++;
-- infer a permanent backend;
-- expose unmarked public language members;
-- rename the npm package, JavaScript feature name, or Android namespace;
-- add compatibility behavior for pre-public V1 through V4 layouts; or
-- preserve manual edits made inside generator-owned output.
-
-When an identity really needs to change, create a new feature with the intended
-name, move the user-owned implementation deliberately, verify it, and then
-remove the old feature.
+Validation is project-wide and read-only over authored and generated inputs.
+Its bounded compiler/KSP scratch is separate. It does not run an app build.
+Run your app's build, package checks and target-device tests yourself.
 
 ## Add another environment later
 
-Starter selection controls only the first example files.
+An existing native module may gain Kotlin or Java below its JVM source root;
+a JVM module may gain ordinary C/C++ source. There is no conversion command or
+backend switch. Mark the intended declarations and run plain Update/Validate.
 
-A module created with:
+For C/C++, update your author `CMakeLists.txt` to select new implementation files.
+Recursive export discovery is not recursive compilation: vendor, test and
+alternate-backend files compile only when author CMake selects them.
+The generated target is supplied as `SUPERNOTE_MODULE_TARGET`; use normal
+`target_sources`, `add_subdirectory` and `target_link_libraries` calls.
 
-```bash
-sn-module-gen add document --starter cpp --yes
-```
+See [Using Both Environments](Native-JNI-Modules) for generated C++-to-JVM routes.
 
-can later gain Kotlin or Java under its JVM source root. A module started in the
-JVM environment can later gain `.c` and `.cpp` files under its native source
-root.
+## Package installation belongs to the author
 
-There is no conversion step and no metadata switch. Add the source, mark only
-the declarations that need generated routing, then run:
+Add scaffolds a new module and prints an install command. It does not change the
+parent `package.json`, lockfiles or installed dependencies. Update never runs a
+package manager. Choose npm or Yarn and maintain those files yourself.
 
-```bash
-sn-module-gen update document --yes
-sn-module-gen validate document --build --verbose
-```
-
-See [Using Both Environments](Native-JNI-Modules) when native C++ needs to call
-Kotlin or Java through generated internal routing.
-
-## Dependency refresh
-
-Add writes a local `file:` dependency into the parent `package.json`. Update and
-Remove refresh npm or Yarn only when the package metadata or local link needs
-it.
-
-`--skip-install` skips the package-manager command. It does not undo the
-`package.json` change.
-
-If you skip installation, refresh dependencies yourself before expecting
-`node_modules/<feature>` to exist:
+For distribution, generate first, then use ordinary packaging:
 
 ```bash
-npm install
+sn-module-gen update --yes
+npm pack ./local_modules/document
 ```
 
-or:
+The package includes `.supernote-generated/package-manifest.json`, hashes of
+authored and generated consumer inputs, native registration/CMake, TypeScript,
+and publisher-generated JVM adapters where applicable. Do not patch files in a
+packed or installed package: regenerate and repack at the publisher instead.
+
+## Consume copied module packages
+
+The consumer declares each module and exactly one compatible `@supernote/runtime`
+in its direct `dependencies`. For example, with both matching tarballs already
+available in the consumer root:
 
 ```bash
-yarn install
+npm install ./document-0.1.0.tgz ./supernote-runtime-0.1.0.tgz
 ```
 
-If both lockfiles exist, the CLI asks you to resolve the ambiguity or pass
-`--package-manager` explicitly.
+Or use your Yarn version's ordinary tarball installation. npm, Yarn classic and
+modern Yarn with `nodeLinker: node-modules` are supported. Yarn Plug'n'Play and
+external linked author-source directories are unsupported. Use copied module
+packages; supported linking of the shared runtime is not permission to link
+external authored modules.
 
-## Validate one feature
+Use a runtime package matching the release's protocol/native ABI. Its maintained
+source is `npm/supernote-runtime/` in the generator repository; it can be packed
+with ordinary `npm pack`. This page does not assume the runtime has been
+published to a public registry.
 
-For a quick structure and integration check:
+Consumers do **not** run `sn-module-gen` or KSP. React Native autolinks the runtime;
+its build adapter validates declared direct packages and composes their existing
+bindings in the consumer build tree. Installed package contents stay read-only.
+Undeclared leftovers, transitive-only and dev-only modules are not activated.
+
+The current metadata schema and module/runtime protocol are exactly `2.0`;
+the native ABI is `supernote-jsi-v1`. Compatibility, containment, registration and
+payload hashes are checked before use. See the
+[package contract](https://github.com/Ziv-Ink/supernote-module-generator/blob/38b6856e9a691db2112cc2de6fec9fb43c13ea60/docs/npm-package-contract.md)
+for the complete author/consumer boundary.
+
+## Remove a module
+
+Removal is manual: preserve any source you need, delete the intended authored
+module directory, and remove its dependency using npm or Yarn. Then run:
 
 ```bash
-sn-module-gen validate document
+sn-module-gen update --yes
+sn-module-gen validate
 ```
 
-After changing marked declarations, use the build path:
+Update rebuilds the complete current feature set, including an empty set, and
+removes obsolete output only within verified generated ownership. There is no
+generator removal command, removal transaction or build-directory cleanup.
+Do not use a broad clean/reset to remove one module.
 
-```bash
-sn-module-gen validate document --build --verbose
-```
+## Feature versions and plugin versions
 
-The build is where KSP sees Kotlin/Java source and the common generator rebuilds
-the final TypeScript and native routes.
+A module's `package.json` version is independent of the complete plugin version.
+Add's `--package-version` initializes only that module. The generator does not
+bump package or `PluginConfig.json` versions for you.
 
-A passing local build proves generation and compilation in that environment. It
-does not prove that the target PluginHost can load the library or survive a
-same-process plugin reload.
+When shipping a changed plugin, follow the plugin template's versioning and
+packaging rules and inspect the actual JavaScript/native payload. A successful
+generator run or a new `.snplg` filename is not proof of installed native code.
 
-## Validate every feature
+## Interrupted generation
 
-```bash
-sn-module-gen validate --all
-```
+Update does not restore the previous generated tree. An interrupted or partial
+write is detected by completion/integrity checks. Fix the immediate cause, keep
+authored files intact, and rerun plain Update before Validate or packaging.
 
-For machine-readable CI output:
+Add has separate authored-scaffold activation safeguards. If it reports an
+incomplete activation or staging path, inspect that exact path and follow the
+reported instructions. Do not blindly delete a folder containing source or
+assume that another command rolls it back.
 
-```bash
-sn-module-gen validate --all --json
-```
+Exit code `3` means partial generated output needs attention, not that a legacy
+transaction journal will recover the previous project automatically. There is
+no public generator recovery command. Template/device recovery is separate and
+can be destructive; see [Troubleshooting](Troubleshooting#interrupted-generation).
 
-`--all` reports all feature failures before returning failure instead of
-stopping after the first one.
+## Earlier layouts and custom integration
 
-## Check canonical generated state
+Do not reuse an obsolete generated tree or expect a migration/compatibility
+alias for pre-public layouts. Keep reviewed author source and deliberately
+recreate the supported package structure if necessary.
 
-Validation checks feature structure and integration. Check is the
-authoritative read-only comparison of the complete generated project with its
-semantic inputs and integrity manifest:
-
-```bash
-sn-module-gen check
-sn-module-gen check --json
-```
-
-Use `--build` when the same gate must also compile the Android project:
-
-```bash
-sn-module-gen check --build --verbose
-```
-
-## Preview or apply a complete repair
-
-Repair is a dry run unless you explicitly pass `--yes`:
-
-```bash
-sn-module-gen repair --dry-run --diff
-sn-module-gen repair --yes
-sn-module-gen check
-```
-
-The preview includes transitively affected generated targets. Repair preserves
-the user-owned implementation roots. When the project is already canonical,
-the preview and a second repair are true no-ops.
-
-## Remove one feature
-
-Interactive removal asks you to type the exact package name:
-
-```bash
-sn-module-gen remove document
-```
-
-For automation, make the target explicit:
-
-```bash
-sn-module-gen remove document --yes --plain
-```
-
-Remove updates the parent dependency and rebuilds the shared runtime registry
-without the selected feature.
-
-The transaction keeps implementation source recoverable until the parent
-changes, dependency refresh, and final checks have succeeded.
-
-## Remove every managed feature
-
-Interactive removal of everything requires typing:
-
-```text
-REMOVE ALL
-```
-
-Start it with:
-
-```bash
-sn-module-gen remove --all
-```
-
-For automation:
-
-```bash
-sn-module-gen remove --all --yes --plain
-```
-
-`--yes` is accepted only when the target is already unambiguous. It never turns
-a missing target into “all features.”
-
-## Build files are preserved by default
-
-Remove leaves build output alone, even when `--yes` is present.
-
-To remove the three documented plugin build directories as part of the same
-operation, opt in explicitly:
-
-```bash
-sn-module-gen remove document --delete-build-files --yes
-```
-
-The cleanup scope is exactly:
-
-```text
-build/
-android/build/
-android/app/build/
-```
-
-It does not delete global Gradle caches, arbitrary CMake directories, Android
-SDK files, or user-owned source outside the selected feature.
-
-## Interrupted operations and recovery
-
-Before a mutating operation changes the plugin, it stages data and records a
-transaction journal. If the process is interrupted, the next command attempts
-recovery before starting new work.
-
-Exit code `3` means recovery still needs attention.
-
-Do not delete the journal or staging directory blindly. They may contain the
-only remaining copy of source that was temporarily detached during the
-transaction.
-
-Start with:
-
-```bash
-sn-module-gen doctor --verbose
-git status --short
-git diff
-```
-
-Then follow the exact recovery instructions printed by the CLI. Preserve the
-plugin and transaction files before attempting a manual repair.
-
-## Custom build or generated-code changes
-
-If a feature needs custom Gradle, CMake, JNI, JSI, or KSP behavior that the
-generator does not expose, do not quietly patch a generated file and assume
-Update will preserve it.
-
-First ask whether the customization can live in user-owned source or an
-ordinary library dependency. If it truly requires a generator change, treat it
-as a generator capability and test it there.
-
-## Earlier experimental projects
-
-The public 0.1.1 generator does not migrate or reinterpret pre-public V1, V2,
-V3, or V4 projects. Recognized legacy, mixed-generation, malformed, and
-unmanifested generated layouts are rejected before mutation. Start with a
-clean plugin and move only reviewed user-owned implementation source
-deliberately.
+Keep custom library dependencies and build selection in authored CMake/source.
+Do not store durable logic in generated bindings or edit installed runtime
+payloads. Shared-library linking does not automatically copy or package arbitrary
+runtime libraries for Android; verify that separate app/device path explicitly.
